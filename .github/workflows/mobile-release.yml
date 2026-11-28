@@ -1,0 +1,301 @@
+name: Mobile Release
+
+on:
+  push:
+    tags:
+      - "mobile-v*"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: mobile-release-${{ github.ref }}
+  cancel-in-progress: false
+
+defaults:
+  run:
+    shell: bash
+
+jobs:
+  prepare:
+    name: Validate release tag
+    runs-on: ubuntu-latest
+    outputs:
+      version: ${{ steps.tag.outputs.version }}
+    steps:
+      - name: Read semantic version from tag
+        id: tag
+        run: |
+          set -euo pipefail
+          if [[ "${GITHUB_REF_NAME}" =~ ^mobile-v([0-9]+\.[0-9]+\.[0-9]+)$ ]]; then
+            echo "version=${BASH_REMATCH[1]}" >> "${GITHUB_OUTPUT}"
+          else
+            echo "::error::Expected a tag such as mobile-v1.2.3; received ${GITHUB_REF_NAME}."
+            exit 1
+          fi
+
+  android:
+    name: Build Android APK and AAB
+    needs: prepare
+    runs-on: ubuntu-latest
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      RUST_BACKTRACE: "1"
+    defaults:
+      run:
+        working-directory: apps/mobile-tauri
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install workspace dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up Java
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@v3
+
+      - name: Install Android NDK
+        working-directory: .
+        run: |
+          sdkmanager "ndk;27.2.12479018"
+          echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi,i686-linux-android,x86_64-linux-android
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile-tauri/src-tauri -> target
+
+      - name: Initialize Android project
+        run: |
+          pnpm exec tauri android init \
+            --ci \
+            --skip-targets-install \
+            --config "{\"version\":\"${APP_VERSION}\"}"
+
+      - name: Configure Android signing
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+          ANDROID_KEY_BASE64: ${{ secrets.ANDROID_KEY_BASE64 }}
+        run: |
+          set -euo pipefail
+          for variable in ANDROID_KEY_ALIAS ANDROID_KEY_PASSWORD ANDROID_KEY_BASE64; do
+            if [[ -z "${!variable}" ]]; then
+              echo "::error::The ${variable} repository secret is required for Android releases."
+              exit 1
+            fi
+          done
+          printf '%s' "${ANDROID_KEY_BASE64}" | base64 --decode > "${RUNNER_TEMP}/upload-keystore.jks"
+          chmod 600 "${RUNNER_TEMP}/upload-keystore.jks"
+          echo "ANDROID_KEYSTORE_PATH=${RUNNER_TEMP}/upload-keystore.jks" >> "${GITHUB_ENV}"
+
+      - name: Enable release signing in generated Gradle project
+        run: |
+          cat >> src-tauri/gen/android/app/build.gradle.kts <<'EOF'
+
+          android {
+              signingConfigs {
+                  create("release") {
+                      keyAlias = System.getenv("ANDROID_KEY_ALIAS")
+                      keyPassword = System.getenv("ANDROID_KEY_PASSWORD")
+                      storeFile = file(System.getenv("ANDROID_KEYSTORE_PATH"))
+                      storePassword = System.getenv("ANDROID_KEY_PASSWORD")
+                  }
+              }
+              buildTypes {
+                  getByName("release") {
+                      signingConfig = signingConfigs.getByName("release")
+                  }
+              }
+          }
+          EOF
+
+      - name: Build Android release
+        env:
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          pnpm exec tauri android build \
+            --ci \
+            --apk \
+            --aab \
+            --config "{\"version\":\"${APP_VERSION}\"}"
+
+      - name: Stage Android artifacts
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          apks=(src-tauri/gen/android/app/build/outputs/apk/release/*.apk)
+          aabs=(src-tauri/gen/android/app/build/outputs/bundle/release/*.aab)
+          if [[ ${#apks[@]} -ne 1 || ${#aabs[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one release APK and one release AAB."
+            exit 1
+          fi
+          mkdir -p "${RUNNER_TEMP}/release-artifacts"
+          cp "${apks[0]}" "${RUNNER_TEMP}/release-artifacts/Scholarity-${APP_VERSION}-android.apk"
+          cp "${aabs[0]}" "${RUNNER_TEMP}/release-artifacts/Scholarity-${APP_VERSION}-android.aab"
+
+      - name: Upload Android build artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-android-${{ needs.prepare.outputs.version }}
+          path: ${{ runner.temp }}/release-artifacts/*
+          if-no-files-found: error
+          retention-days: 5
+
+  ios:
+    name: Build iOS IPA
+    needs: prepare
+    runs-on: macos-latest
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      RUST_BACKTRACE: "1"
+    defaults:
+      run:
+        working-directory: apps/mobile-tauri
+    steps:
+      - name: Check out repository
+        uses: actions/checkout@v4
+
+      - name: Set up pnpm
+        uses: pnpm/action-setup@v4
+        with:
+          version: 10
+          run_install: false
+
+      - name: Set up Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 22
+          cache: pnpm
+          cache-dependency-path: pnpm-lock.yaml
+
+      - name: Install workspace dependencies
+        working-directory: .
+        run: pnpm install --frozen-lockfile
+
+      - name: Set up Rust
+        uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-apple-ios,x86_64-apple-ios,aarch64-apple-ios-sim
+
+      - name: Cache Rust build artifacts
+        uses: Swatinem/rust-cache@v2
+        with:
+          workspaces: apps/mobile-tauri/src-tauri -> target
+
+      - name: Install CocoaPods
+        working-directory: .
+        run: brew install cocoapods
+
+      - name: Initialize iOS project
+        run: |
+          pnpm exec tauri ios init \
+            --ci \
+            --skip-targets-install \
+            --config "{\"version\":\"${APP_VERSION}\"}"
+
+      - name: Validate iOS signing secrets
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+        run: |
+          set -euo pipefail
+          for variable in IOS_CERTIFICATE IOS_CERTIFICATE_PASSWORD IOS_MOBILE_PROVISION; do
+            if [[ -z "${!variable}" ]]; then
+              echo "::error::The ${variable} repository secret is required for iOS releases."
+              exit 1
+            fi
+          done
+
+      - name: Build signed iOS release
+        env:
+          IOS_CERTIFICATE: ${{ secrets.IOS_CERTIFICATE }}
+          IOS_CERTIFICATE_PASSWORD: ${{ secrets.IOS_CERTIFICATE_PASSWORD }}
+          IOS_MOBILE_PROVISION: ${{ secrets.IOS_MOBILE_PROVISION }}
+          IOS_EXPORT_METHOD: ${{ vars.IOS_EXPORT_METHOD || 'release-testing' }}
+          BUILD_NUMBER: ${{ github.run_number }}
+        run: |
+          pnpm exec tauri ios build \
+            --ci \
+            --build-number "${BUILD_NUMBER}" \
+            --export-method "${IOS_EXPORT_METHOD}" \
+            --config "{\"version\":\"${APP_VERSION}\"}"
+
+      - name: Stage iOS artifact
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          ipas=(src-tauri/gen/apple/build/arm64/*.ipa)
+          if [[ ${#ipas[@]} -ne 1 ]]; then
+            echo "::error::Expected exactly one exported iOS IPA."
+            exit 1
+          fi
+          mkdir -p "${RUNNER_TEMP}/release-artifacts"
+          cp "${ipas[0]}" "${RUNNER_TEMP}/release-artifacts/Scholarity-${APP_VERSION}-ios.ipa"
+
+      - name: Upload iOS build artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: mobile-ios-${{ needs.prepare.outputs.version }}
+          path: ${{ runner.temp }}/release-artifacts/*
+          if-no-files-found: error
+          retention-days: 5
+
+  release:
+    name: Publish GitHub Release
+    needs: [prepare, android, ios]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    env:
+      APP_VERSION: ${{ needs.prepare.outputs.version }}
+      GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+    steps:
+      - name: Download mobile artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: mobile-*
+          path: ${{ runner.temp }}/release-artifacts
+          merge-multiple: true
+
+      - name: Create GitHub Release
+        run: |
+          set -euo pipefail
+          shopt -s nullglob
+          assets=("${RUNNER_TEMP}"/release-artifacts/*)
+          if [[ ${#assets[@]} -ne 3 ]]; then
+            echo "::error::Expected the Android APK, Android AAB, and iOS IPA before publishing."
+            exit 1
+          fi
+          gh release create "${GITHUB_REF_NAME}" \
+            "${assets[@]}" \
+            --verify-tag \
+            --title "Scholarity Mobile ${APP_VERSION}" \
+            --generate-notes
