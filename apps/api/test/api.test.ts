@@ -25,6 +25,9 @@ async function call(method: string, path: string, body?: unknown, token?: string
 async function registerVerified(email: string, name: string) {
   const r = await call("POST", "/api/auth/register", { email, password: "Password123!", displayName: name, role: "student", consent: true });
   assert.equal(r.status, 201, r.raw);
+  assert.equal(outbox.some((m) => m.to === email), false, "signup must not send an OTP");
+  // These fixtures explicitly exercise optional moderation privileges, not onboarding.
+  await call("POST", "/api/auth/resend-verification", {}, r.body.accessToken);
   const code = outbox.filter((m) => m.to === email).at(-1)!.text.match(/\b(\d{6})\b/)![1];
   const v = await call("POST", "/api/auth/verify-email", { code }, r.body.accessToken);
   assert.equal(v.status, 200, v.raw);
@@ -49,7 +52,7 @@ after(async () => {
   await closeDb();
 });
 
-test("institutional email OTP auto-verifies; personal email stays pending", async () => {
+test("signup needs no OTP; optional institutional verification and moderation remain separate", async () => {
   await registerVerified("auto@cmu.edu.ph", "Auto Student");
   const alum = await call("POST", "/api/auth/register", { email: "alum@gmail.com", password: "Password123!", displayName: "Alum", role: "alumni", graduationYear: 2015, consent: true });
   assert.equal(alum.body.user.verificationStatus, "pending");

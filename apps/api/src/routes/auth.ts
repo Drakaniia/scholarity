@@ -49,8 +49,8 @@ authRouter.post("/register", authLimiter, async (req, res) => {
      VALUES ($1,$2,$3,$4,$5,$6,$7, now()) RETURNING id`,
     [b.email, await hashPassword(b.password), role.id, b.displayName, b.college ?? null, b.studentIdNumber ?? null, b.role === "alumni" ? b.graduationYear ?? null : null],
   );
-  // Students on the institutional domain verify by email OTP; everyone else via document review.
-  if (b.role === "student" && isInstitutional(b.email)) await sendEmailOtp(u.id, b.email);
+  // A password session is ready immediately. Never send a verification code on signup.
+
   res.status(201).json(await session(u.id, req.get("user-agent") ?? null));
 });
 
