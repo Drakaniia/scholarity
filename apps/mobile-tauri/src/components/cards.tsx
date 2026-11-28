@@ -5,6 +5,7 @@ import { Heart, MessageCircle, MoreHorizontal, ShieldCheck, Flag, Pencil, Trash2
 import { Avatar, Badge, Button, Card, Sheet, Textarea, Field, cn, timeAgo, fmtDate, fmtTime, useToast, Alert } from "@scholarity/ui";
 import { label, REPORT_REASONS, type AnnouncementDTO, type EventDTO, type PostDTO, type DebateDTO, type AuthorDTO, type ReportTarget, type Stance } from "@scholarity/shared";
 import { api, errMsg, uploadImage, ApiError } from "../lib/api";
+import { hostedDemo } from "../lib/environment";
 import { useAuth } from "../lib/auth";
 
 // ---------- Announcement ----------
@@ -257,11 +258,15 @@ export function DebateCard({ d, wide }: { d: DebateDTO; wide?: boolean }) {
 export function ImagePicker({ value, onChange, id = "image" }: { value: { id: string; url: string } | null; onChange: (v: { id: string; url: string } | null) => void; id?: string }) {
   const [busy, setBusy] = React.useState(false);
   const toast = useToast();
+  React.useEffect(() => {
+    const url = value?.url;
+    return () => { if (url?.startsWith("blob:")) URL.revokeObjectURL(url); };
+  }, [value?.url]);
   const onFile = async (f: File | undefined) => {
     if (!f) return;
-    if (f.size > 5 * 1024 * 1024) return toast("Images must be 5 MB or smaller", "danger");
+    if (busy) return;
     setBusy(true);
-    try { onChange(await uploadImage(f)); } catch (e) { toast(errMsg(e), "danger"); } finally { setBusy(false); }
+    try { onChange(await uploadImage(f)); } catch (e) { toast(e instanceof ApiError && e.code === "upload_storage_full" ? "Image storage is full. Your text is unchanged. Continue without the image." : errMsg(e), "danger"); } finally { setBusy(false); }
   };
   if (value) {
     return (
@@ -273,8 +278,8 @@ export function ImagePicker({ value, onChange, id = "image" }: { value: { id: st
   }
   return (
     <label htmlFor={id} className="flex h-20 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm font-medium text-muted hover:bg-surface-2">
-      {busy ? "Uploading…" : <><ImagePlus size={18} /> Add image (JPG, PNG, WEBP · 5 MB)</>}
-      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => onFile(e.target.files?.[0])} />
+      {busy ? "Preparing image…" : <><ImagePlus size={18} /> Add image (JPG, PNG, WebP)</>}
+      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={(e) => { const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; void onFile(f); }} />
     </label>
   );
 }
@@ -283,11 +288,11 @@ export function ImagePicker({ value, onChange, id = "image" }: { value: { id: st
 export function VerifyBanner() {
   const { user } = useAuth();
   if (!user || user.verificationStatus === "verified") return null;
-  const needsOtp = user.isInstitutionalEmail && !user.emailVerified && user.role === "student";
+  const needsOtp = !hostedDemo && user.isInstitutionalEmail && !user.emailVerified && user.role === "student";
   return (
     <Alert tone={user.verificationStatus === "rejected" ? "danger" : "gold"} title={user.verificationStatus === "rejected" ? "Verification not approved" : "Verify your account to post"} className="mx-4 mt-4">
       <p className="text-muted">
-        {needsOtp ? "Enter the 6-digit code we emailed to your CMU address." : user.verificationStatus === "rejected" ? "Upload a clearer document to try again." : "An administrator is reviewing your document, or you still need to upload one."}
+        {hostedDemo ? "Use the built-in dummy ID to request verification. Never provide a real ID." : needsOtp ? "Enter the 6-digit code we emailed to your CMU address." : user.verificationStatus === "rejected" ? "Upload a clearer document to try again." : "An administrator is reviewing your document, or you still need to upload one."}
       </p>
       <Link to={needsOtp ? "/verify-email" : "/profile/verification"} className="mt-2 inline-block font-semibold text-brand">{needsOtp ? "Enter code" : "Check verification"} →</Link>
     </Alert>

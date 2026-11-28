@@ -1,0 +1,21 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 440 300">
+<defs>
+  <linearGradient id="mountain" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#63977a"/><stop offset="1" stop-color="#b6c9a5"/></linearGradient>
+  <linearGradient id="ridge" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#4b856a"/><stop offset="1" stop-color="#9bb798"/></linearGradient>
+  <linearGradient id="ground" x2="0" y2="1" gradientUnits="objectBoundingBox"><stop stop-color="#296a53"/><stop offset="1" stop-color="#083e2d"/></linearGradient>
+  <pattern id="woods" width="67" height="72" patternUnits="userSpaceOnUse"><g fill="#23634c"><use href="#pine" transform="translate(5 21) scale(.72)"/><use href="#pine" transform="translate(15 29) scale(.7)"/><use href="#pine" transform="translate(25 10) scale(1.1)"/><use href="#pine" transform="translate(39 25) scale(.84)"/><use href="#pine" transform="translate(52 14) scale(.98)"/><use href="#pine" transform="translate(63 31) scale(.74)"/><path d="M0 55h67v17H0z"/></g></pattern>
+  <path id="pine" d="M0 0l4 11-2-1 5 10-3-1 6 10-4-1 8 12H2v5h-4v-5h-12l8-12-4 1 6-10-3 1 5-10-2 1Z"/>
+</defs>
+<path fill="#fbfae9" opacity=".78" d="M0 50C11 22 43 25 57 51c17-5 31 6 35 19 17-3 34 5 40 15H0Zm440 1c-15-10-36-3-43 14-18-3-33 6-40 19h83Z"/>
+<g fill="none" stroke="#638d72" stroke-width="1.6" stroke-linecap="round"><path d="M322 35q5-3 10 1 2-6 8-7m16-3q4-2 7 0 2-4 6-5m-13 29q5-2 9 2 3-5 8-6"/></g>
+<path fill="url(#mountain)" d="m0 111 42 8 80-29 14 9 48-35 41-6 22-18 35 19 33 24 31-7 94 44v108H0Z"/>
+<path fill="#d0cf8d" d="m247 40 35 19 33 24-42-13-13-12 9 15-13-5Z"/>
+<path fill="url(#ridge)" d="M0 146q67 1 120-23l72 10 81-42 56 23 58 21 53-16v130H0Z"/>
+<path fill="#578d72" d="M0 139q50 7 92 35l83-16 56 24 107-43 102 22v109H0Z"/>
+<path fill="url(#woods)" d="M0 147q66 9 140 41t158-17q52-23 142-20v126H0Z"/>
+<g fill="#0e513b"><use href="#pine" transform="translate(24 92) scale(2.4)"/><use href="#pine" transform="translate(7 120) scale(2)"/><use href="#pine" transform="translate(48 148) scale(1.7)"/><use href="#pine" transform="translate(73 169) scale(1.36)"/><use href="#pine" transform="translate(100 185) scale(1.24)"/><use href="#pine" transform="translate(134 204) scale(1.05)"/><use href="#pine" transform="translate(331 169) scale(1.45)"/><use href="#pine" transform="translate(356 149) scale(1.65)"/><use href="#pine" transform="translate(389 132) scale(1.95)"/><use href="#pine" transform="translate(427 88) scale(2.65)"/><path d="M0 192q75-9 135 42 46 21 103-3 107-54 202-42v111H0Z"/></g>
+<path fill="url(#ground)" d="M0 230c86-6 133 57 226 43 89-13 152-57 214-54v81H0Z"/>
+<path fill="#efbd38" d="M100 300c78-11 144-20 205-52 50-27 97-48 135-49v32c-54-2-85 21-140 39-68 22-135 27-180 30Z"/>
+<path fill="#0b4532" d="M134 300c84-10 148-19 210-46 37-15 68-25 96-23v69Z"/>
+<path fill="#073a2a" d="M226 300c85-12 150-54 214-54v54Z"/>
+</svg>

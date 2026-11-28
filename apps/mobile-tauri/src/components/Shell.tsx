@@ -37,12 +37,12 @@ export function useUnread() {
   }).data?.count ?? 0;
 }
 
-function OfflineBar() {
+export function OfflineBar() {
   const online = useOnline();
   if (online) return null;
   return (
-    <div className="flex items-center justify-center gap-2 bg-warn-soft px-4 py-1.5 text-xs font-medium text-fg">
-      <WifiOff size={14} /> Offline. Showing saved announcements and campus guide.
+    <div role="status" className="flex items-center justify-center gap-2 bg-warn-soft px-4 py-1.5 text-xs font-medium text-fg">
+      <WifiOff size={14} /> Offline. You can read previously saved public content. Changes need a connection.
     </div>
   );
 }

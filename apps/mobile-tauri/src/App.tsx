@@ -2,6 +2,7 @@ import * as React from "react";
 import { Navigate, Outlet, Route, Routes, useLocation } from "react-router-dom";
 import { Spinner, useTheme } from "@scholarity/ui";
 import { useAuth } from "./lib/auth";
+import { hostedDemo, themeKey } from "./lib/environment";
 import { LogoMark } from "./components/Logo";
 import { BottomNav } from "./components/Shell";
 import { Welcome, Login, Register, VerifyEmail, ForgotPassword, ResetPassword, Suspended } from "./pages/auth/AuthPages";
@@ -10,6 +11,8 @@ import { Campus, LocationDetail, InfoDetail } from "./pages/Campus";
 import { Community, PostDetail, ComposePost } from "./pages/Community";
 import { Studebate, DebateDetail, NewDebate } from "./pages/Studebate";
 import { Profile, EditProfile, Verification, SettingsPage, Notifications, OrgSubmissions, SubmitAnnouncement, SubmitEvent } from "./pages/Profile";
+
+const HostedAdmin = React.lazy(() => import("./HostedAdmin"));
 
 function Splash() {
   return (
@@ -21,13 +24,18 @@ function Splash() {
 }
 
 const TAB_ROUTES = new Set(["/", "/community", "/studebate", "/campus", "/profile"]);
+const publicDemoPath = /^(?:\/announcements|\/calendar|\/events|\/organizations|\/campus)(?:\/|$)/;
 
 function RequireAuth() {
   const { status, user } = useAuth();
   const loc = useLocation();
   if (status === "loading") return <Splash />;
-  if (status === "guest") return <Navigate to="/welcome" replace state={{ from: loc.pathname }} />;
+  if (status === "guest") {
+    if (hostedDemo && publicDemoPath.test(loc.pathname)) return <><div className="flex justify-between px-5 py-3 text-sm"><a href="/welcome">Scholarity</a><a href="/login">Sign in</a></div><Outlet /></>;
+    return <Navigate to="/welcome" replace state={{ from: loc.pathname }} />;
+  }
   if (user?.accountStatus === "suspended") return <Suspended />;
+  if (user?.role === "admin" && loc.pathname === "/") return <Navigate to="/admin" replace />;
   return (
     <>
       <Outlet />
@@ -43,6 +51,15 @@ function GuestOnly() {
   return <Outlet />;
 }
 
+function AdminOnly() {
+  const { status, user } = useAuth();
+  if (status === "loading") return <Splash />;
+  if (status === "guest") return <Navigate to="/login" replace />;
+  if (user?.accountStatus === "suspended") return <Suspended />;
+  if (user?.role !== "admin") return <Navigate to="/" replace />;
+  return <React.Suspense fallback={<Splash />}><HostedAdmin /></React.Suspense>;
+}
+
 function RepOnly() {
   const { user } = useAuth();
   return user?.role === "org_rep" ? <Outlet /> : <Navigate to="/profile/verification" replace />;
@@ -55,7 +72,7 @@ function ScrollTop() {
 }
 
 export function App() {
-  useTheme(); // keeps "system" theme in sync with the OS
+  useTheme(themeKey); // keeps "system" theme in sync with the OS
   return (
     <>
       <ScrollTop />
@@ -64,12 +81,13 @@ export function App() {
           <Route path="/welcome" element={<Welcome />} />
           <Route path="/login" element={<Login />} />
           <Route path="/register" element={<Register />} />
-          <Route path="/forgot" element={<ForgotPassword />} />
-          <Route path="/reset" element={<ResetPassword />} />
+          {!hostedDemo && <Route path="/forgot" element={<ForgotPassword />} />}
+          {!hostedDemo && <Route path="/reset" element={<ResetPassword />} />}
         </Route>
+        <Route path="/admin/*" element={<AdminOnly />} />
         <Route element={<RequireAuth />}>
           <Route path="/" element={<Home />} />
-          <Route path="/verify-email" element={<VerifyEmail />} />
+          <Route path="/verify-email" element={hostedDemo ? <Navigate to="/profile/verification" replace /> : <VerifyEmail />} />
           <Route path="/announcements" element={<Announcements />} />
           <Route path="/announcements/:id" element={<AnnouncementDetail />} />
           <Route path="/calendar" element={<Calendar />} />

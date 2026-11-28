@@ -4,7 +4,9 @@ import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tansta
 import { BadgeCheck, Clock, ShieldAlert, ChevronRight, Settings, Pencil, FileUp, LogOut, Moon, Sun, Monitor, Lock, Bell, CheckCheck, Building2, Megaphone, CalendarDays, Camera, FileText } from "lucide-react";
 import { Avatar, Badge, Button, buttonVariants, Card, EmptyState, Field, Input, PasswordInput, Select, Segmented, Textarea, Alert, cn, timeAgo, useTheme, useToast, fmtDate } from "@scholarity/ui";
 import { COLLEGES, ANNOUNCEMENT_CATEGORIES, EVENT_CATEGORIES, label, notificationHref, type MeDTO, type NotificationDTO, type OrganizationDTO, type Paged, type PostDTO, type AnnouncementDTO, type EventDTO, type CampusLocationDTO } from "@scholarity/shared";
-import { api, errMsg, uploadImage, ApiError } from "../lib/api";
+import { api, errMsg, publicApi, uploadImage, ApiError } from "../lib/api";
+import { compressImage, guardVerificationPdf } from "@scholarity/shared";
+import { hostedDemo, themeKey } from "../lib/environment";
 import { useAuth } from "../lib/auth";
 import { TabScreen, DetailScreen, SectionTitle } from "../components/Shell";
 import { PostCard, ErrorState, ListSkeleton, ImagePicker } from "../components/cards";
@@ -118,9 +120,11 @@ export function Verification() {
   const toast = useToast();
   const qc = useQueryClient();
   const mine = useQuery({ queryKey: ["verification"], queryFn: () => api<VReq[]>("/verification-requests/mine") });
-  const orgs = useQuery({ queryKey: ["orgs"], queryFn: () => api<OrganizationDTO[]>("/organizations"), enabled: user?.verificationStatus === "verified" });
+  const orgs = useQuery({ queryKey: ["orgs"], queryFn: () => publicApi<OrganizationDTO[]>("/organizations"), enabled: user?.verificationStatus === "verified" });
   const verified = user?.verificationStatus === "verified";
-  const [requested, setRequested] = React.useState<"student" | "alumni" | "org_rep">(verified ? "org_rep" : user?.role === "alumni" ? "alumni" : "student");
+  const [role, setRequested] = React.useState<"student" | "alumni">(user?.role === "alumni" ? "alumni" : "student");
+  const requested = verified ? "org_rep" : role;
+  const [fixture, setFixture] = React.useState("");
   const [orgId, setOrgId] = React.useState("");
   const [position, setPosition] = React.useState("");
   const [file, setFile] = React.useState<File | null>(null);
@@ -128,14 +132,20 @@ export function Verification() {
   React.useEffect(() => { reload().catch(() => {}); }, []); // eslint-disable-line react-hooks/exhaustive-deps
 
   const m = useMutation({
-    mutationFn: () => {
+    mutationFn: async () => {
       const fd = new FormData();
       fd.append("requestedRole", requested);
       if (requested === "org_rep") { fd.append("organizationId", orgId); if (position) fd.append("position", position); }
-      fd.append("document", file!);
+      if (hostedDemo) {
+        if (!fixture) throw new Error("Choose a dummy demo ID.");
+        fd.append("fixture", fixture);
+        return api("/verification", { form: fd });
+      }
+      if (!file) throw new Error("Choose a verification document.");
+      fd.append("document", file.type === "application/pdf" ? guardVerificationPdf(file) : await compressImage(file));
       return api("/verification-requests", { form: fd });
     },
-    onSuccess: async () => { toast("Submitted for review"); setFile(null); await qc.invalidateQueries({ queryKey: ["verification"] }); reload(); },
+    onSuccess: async () => { toast("Submitted for review"); setFile(null); setFixture(""); await qc.invalidateQueries({ queryKey: ["verification"] }); await reload().catch(() => {}); },
     onError: (e) => toast(errMsg(e), "danger"),
   });
 
@@ -148,13 +158,13 @@ export function Verification() {
           <div className="min-w-0 flex-1"><p className="text-sm text-muted">Account status</p><p className="font-semibold">{roleLabel[user.role]}</p></div>
           <VerificationPill me={user} />
         </Card>
-        {user.isInstitutionalEmail && !user.emailVerified && user.role === "student" && (
+        {!hostedDemo && user.isInstitutionalEmail && !user.emailVerified && user.role === "student" && (
           <Alert tone="gold" title="Fastest way: verify your CMU email">
             <Link to="/verify-email" className="font-semibold text-brand">Enter your 6-digit code →</Link>
           </Alert>
         )}
 
-        {pending ? (
+        {!mine.data ? (mine.isLoading ? <ListSkeleton n={1} /> : <ErrorState error={mine.error} retry={mine.refetch} />) : pending ? (
           <Alert tone="brand" title="Under review">
             Your {pending.requestedRole === "org_rep" ? `Organization Representative request for ${pending.organizationName}` : `${label(pending.requestedRole)} verification`} was submitted {timeAgo(pending.createdAt)}. You'll get a notification when an administrator decides.
           </Alert>
@@ -162,7 +172,7 @@ export function Verification() {
           <Card className="flex flex-col gap-4 p-4">
             <h2 className="text-lg font-bold">{verified ? "Become an Organization Representative" : "Verify with a document"}</h2>
             {!verified && (
-              <Segmented value={requested} onChange={setRequested} options={[{ value: "student", label: "Student" }, { value: "alumni", label: "Alumni" }]} />
+              <Segmented value={role} onChange={setRequested} options={[{ value: "student", label: "Student" }, { value: "alumni", label: "Alumni" }]} />
             )}
             {requested === "org_rep" && (
               <>
@@ -175,13 +185,25 @@ export function Verification() {
                 <Field label="Your position" htmlFor="v-pos"><Input id="v-pos" value={position} onChange={(e) => setPosition(e.target.value)} placeholder="e.g. Secretary" /></Field>
               </>
             )}
-            <Field label="Document" htmlFor="v-doc" hint={`${docHint}. JPG, PNG, WEBP (5 MB) or PDF (10 MB). Only administrators can view it.`}>
+            {hostedDemo ? (
+              <Field label="Demo document" htmlFor="v-fixture" hint="Use the built-in dummy ID only. Do not submit real IDs or personal documents.">
+                <Select id="v-fixture" value={fixture} onChange={(e) => setFixture(e.target.value)}>
+                  <option value="">Choose a demo document</option>
+                  <option value="demo-id">Dummy demo ID (PDF)</option>
+                  <option value="demo-id-image">Dummy demo ID (PNG)</option>
+                </Select>
+              </Field>
+            ) : <>
+            <Field label="Document" htmlFor="v-doc" hint={`${docHint}. Images are compressed to 800,000 bytes. Use a readable, precompressed PDF no larger than 10 MiB. Only administrators can view it.`}>
               <label htmlFor="v-doc" className={cn("flex min-h-20 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed px-3 text-center text-sm font-medium", file ? "border-brand bg-brand-soft text-brand" : "border-border text-muted")}>
                 {file ? <><FileText size={18} /> {file.name}</> : <><FileUp size={18} /> Choose file</>}
                 <input id="v-doc" type="file" accept="image/jpeg,image/png,image/webp,application/pdf" className="sr-only" onChange={(e) => setFile(e.target.files?.[0] ?? null)} />
               </label>
             </Field>
-            <Button size="lg" disabled={!file || (requested === "org_rep" && !orgId)} loading={m.isPending} onClick={() => m.mutate()}>Submit for review</Button>
+            {file && <Button variant="outline" onClick={() => setFile(null)}>Remove document</Button>}
+            </>}
+            {requested === "org_rep" && orgs.isError && <ErrorState error={orgs.error} retry={orgs.refetch} />}
+            <Button size="lg" disabled={(hostedDemo ? !fixture : !file) || (requested === "org_rep" && !orgId)} loading={m.isPending} onClick={() => m.mutate()}>Submit for review</Button>
           </Card>
         )}
 
@@ -208,7 +230,7 @@ export function Verification() {
 
 export function SettingsPage() {
   const { logout } = useAuth();
-  const [theme, setTheme] = useTheme();
+  const [theme, setTheme] = useTheme(themeKey);
   const toast = useToast();
   const nav = useNavigate();
   const [pw, setPw] = React.useState({ currentPassword: "", newPassword: "" });
@@ -231,9 +253,9 @@ export function SettingsPage() {
         </Card>
         <Card className="flex flex-col gap-3 p-4">
           <h2 className="flex items-center gap-2 font-bold"><Lock size={17} /> Change password</h2>
-          <Field label="Current password" htmlFor="s-cur"><PasswordInput id="s-cur" autoComplete="current-password" placeholder="Enter current password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></Field>
-          <Field label="New password" htmlFor="s-new" hint="At least 8 characters."><PasswordInput id="s-new" autoComplete="new-password" placeholder="At least 8 characters" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></Field>
-          <Button variant="secondary" disabled={!pw.currentPassword || pw.newPassword.length < 8} loading={change.isPending} onClick={() => change.mutate()}>Update password</Button>
+            <Field label="Current password" htmlFor="s-cur"><PasswordInput id="s-cur" autoComplete="current-password" placeholder="Enter current password" value={pw.currentPassword} onChange={(e) => setPw({ ...pw, currentPassword: e.target.value })} /></Field>
+            <Field label="New password" htmlFor="s-new" hint={`At least ${hostedDemo ? 12 : 8} characters.`}><PasswordInput id="s-new" autoComplete="new-password" value={pw.newPassword} onChange={(e) => setPw({ ...pw, newPassword: e.target.value })} /></Field>
+            <Button variant="secondary" disabled={!pw.currentPassword || pw.newPassword.length < (hostedDemo ? 12 : 8)} loading={change.isPending} onClick={() => change.mutate()}>Update password</Button>
         </Card>
         <Card className="divide-y divide-border">
           <button onClick={() => setPrivacy(true)} className="flex w-full items-center justify-between px-4 py-3.5 text-left font-semibold">Privacy Notice (RA 10173) <ChevronRight size={18} className="text-muted" /></button>

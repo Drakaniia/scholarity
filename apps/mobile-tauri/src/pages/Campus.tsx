@@ -4,13 +4,13 @@ import { useQuery } from "@tanstack/react-query";
 import { Search, Clock, MapPin, Layers, Satellite, BookOpen, ChevronRight, Navigation } from "lucide-react";
 import { Badge, Button, buttonVariants, Card, Chip, EmptyState, Input, Markdown, Segmented, Sheet, cn } from "@scholarity/ui";
 import { CAMPUS_CATEGORIES, INFO_SECTIONS, label, type CampusLocationDTO, type EventDTO, type UniversityInfoDTO } from "@scholarity/shared";
-import { api } from "../lib/api";
+import { publicApi } from "../lib/api";
 import { TabScreen, DetailScreen, SectionTitle, useOnline } from "../components/Shell";
 import { LiveMap, SchematicMap, Legend, CATEGORY_COLOR } from "../components/CampusMap";
 import { ErrorState, ListSkeleton, EventCard } from "../components/cards";
 
-const useLocations = () => useQuery({ queryKey: ["campus", "locations"], queryFn: () => api<CampusLocationDTO[]>("/campus/locations"), staleTime: 3600_000 });
-const useInfo = () => useQuery({ queryKey: ["campus", "info"], queryFn: () => api<UniversityInfoDTO[]>("/campus/info"), staleTime: 3600_000 });
+const useLocations = () => useQuery({ queryKey: ["campus", "locations"], queryFn: () => publicApi<CampusLocationDTO[]>("/campus/locations"), staleTime: 3600_000 });
+const useInfo = () => useQuery({ queryKey: ["campus", "info"], queryFn: () => publicApi<UniversityInfoDTO[]>("/campus/info"), staleTime: 3600_000 });
 
 export function Campus() {
   const [params, setParams] = useSearchParams();
@@ -126,7 +126,7 @@ function GuideTab() {
           </section>
         );
       })}
-      <p className="px-4 pt-6 text-xs text-muted">Saved for offline reading.</p>
+      <p className="px-4 pt-6 text-xs text-muted">Previously opened guide pages can be read offline when browser storage is available.</p>
     </>
   );
 }
@@ -137,7 +137,7 @@ export function InfoDetail() {
   const i = q.data?.find((x) => x.slug === slug);
   return (
     <DetailScreen title={i ? label(i.section) : "CMU Guide"}>
-      {!i ? (q.isLoading ? <ListSkeleton n={1} h="h-64" /> : <EmptyState title="Page not found" />) : (
+      {!i ? (q.isLoading ? <ListSkeleton n={1} h="h-64" /> : !q.data ? <ErrorState error={q.error} retry={q.refetch} /> : <EmptyState title="Page not found" />) : (
         <article className="px-4 pt-5">
           <h1 className="text-[26px] font-extrabold leading-tight">{i.title}</h1>
           <Markdown source={i.content} className="select-text-content mt-4 text-[15.5px]" />
@@ -150,7 +150,7 @@ export function InfoDetail() {
 export function LocationDetail() {
   const { id } = useParams();
   const list = useLocations();
-  const q = useQuery({ queryKey: ["campus", "location", id], queryFn: () => api<CampusLocationDTO & { upcomingEvents: EventDTO[] }>(`/campus/locations/${id}`) });
+  const q = useQuery({ queryKey: ["campus", "location", id], queryFn: () => publicApi<CampusLocationDTO & { upcomingEvents: EventDTO[] }>(`/campus/locations/${id}`) });
   const l: (CampusLocationDTO & { upcomingEvents?: EventDTO[] }) | undefined = q.data ?? list.data?.find((x) => x.id === id);
   return (
     <DetailScreen title={l?.code ?? "Location"}>

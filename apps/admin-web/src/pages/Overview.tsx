@@ -2,7 +2,7 @@ import * as React from "react";
 import { Link } from "react-router-dom";
 import { Card, Skeleton, cn } from "@scholarity/ui";
 import { label } from "@scholarity/shared";
-import { PageHead, useStats, type Stats } from "../App";
+import { PageHead, QueryUnavailable, useStats, type Stats } from "../App";
 
 function Tile({ label, value, to, attention }: { label: string; value: number; to?: string; attention?: boolean }) {
   const body = (
@@ -12,7 +12,7 @@ function Tile({ label, value, to, attention }: { label: string; value: number; t
       {attention && value > 0 && <p className="mt-1 text-xs font-semibold text-warn">Needs review</p>}
     </Card>
   );
-  return to ? <Link to={to}>{body}</Link> : body;
+  return to ? <Link to={to.slice(1)}>{body}</Link> : body;
 }
 
 /** Grouped weekly bars: posts vs Studebate arguments. One y-scale, hover tooltip, legend + table fallback. */
@@ -92,7 +92,7 @@ export function Overview() {
   return (
     <>
       <PageHead title="Overview" sub="What needs attention across Scholarity today." />
-      {!c ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div> : (
+      {q.isError ? <QueryUnavailable error={q.error} retry={q.refetch} /> : !c ? <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">{Array.from({ length: 8 }, (_, i) => <Skeleton key={i} className="h-24" />)}</div> : (
         <>
           <div className="grid grid-cols-2 gap-3 lg:grid-cols-4">
             <Tile label="Pending reports" value={c.pending_reports} to="/reports" attention />

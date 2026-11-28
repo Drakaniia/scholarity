@@ -4,6 +4,7 @@
 @import "maplibre-gl/dist/maplibre-gl.css";
 @import "../../../packages/ui/src/theme.css";
 @source "../../../packages/ui/src";
+@source "../../admin-web/src";
 
 /* Mobile app chrome: never select UI text by long-press except content */
 body { overscroll-behavior-y: none; }

@@ -3,7 +3,10 @@
  * - Inside Tauri: encrypted Stronghold vault in the app data dir.
  * - Plain browser (vite dev): localStorage, so the UI can be developed without a device.
  */
-const isTauri = typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+import { hostedDemo } from "./environment";
+
+const isTauri = !hostedDemo && typeof window !== "undefined" && "__TAURI_INTERNALS__" in window;
+const prefix = hostedDemo ? "sch:hosted:" : "sch:";
 const CLIENT = "scholarity";
 
 // shortcut: vault password is app-constant, protection relies on the OS app sandbox + Stronghold encryption at rest;
@@ -37,9 +40,9 @@ async function strongholdStore(): Promise<Store> {
 }
 
 const localStore: Store = {
-  async get(k) { try { return localStorage.getItem(`sch:${k}`); } catch { return null; } },
-  async set(k, v) { try { localStorage.setItem(`sch:${k}`, v); } catch { /* storage unavailable */ } },
-  async del(k) { try { localStorage.removeItem(`sch:${k}`); } catch { /* storage unavailable */ } },
+  async get(k) { try { return localStorage.getItem(`${prefix}${k}`); } catch { return null; } },
+  async set(k, v) { try { localStorage.setItem(`${prefix}${k}`, v); } catch { /* storage unavailable */ } },
+  async del(k) { try { localStorage.removeItem(`${prefix}${k}`); } catch { /* storage unavailable */ } },
 };
 
 function store() {

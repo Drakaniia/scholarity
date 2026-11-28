@@ -1,6 +1,7 @@
 import * as React from "react";
 import { NavLink, Navigate, Route, Routes, useNavigate } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
+import { themeKey } from "./environment";
 import { LayoutDashboard, BadgeCheck, Flag, Megaphone, CalendarDays, Users, Scale, Map, Building2, ScrollText, LogOut, Moon, Sun } from "lucide-react";
 import { Alert, Button, Card, Field, Input, PasswordInput, cn, useTheme } from "@scholarity/ui";
 import type { AuthResponse, MeDTO } from "@scholarity/shared";
@@ -20,12 +21,13 @@ function Login({ onDone }: { onDone: (m: MeDTO) => void }) {
   const [password, setPassword] = React.useState("");
   const [err, setErr] = React.useState("");
   const [busy, setBusy] = React.useState(false);
-  const [theme, setTheme] = useTheme("sch-admin-theme");
+  const [theme, setTheme] = useTheme(themeKey);
   const isDark = theme === "dark" || (theme === "system" && typeof window !== "undefined" && window.matchMedia("(prefers-color-scheme: dark)").matches);
   const submit = async (e: React.FormEvent) => {
     e.preventDefault(); setErr(""); setBusy(true);
     try {
-      const r = await api<AuthResponse>("/auth/login", { body: { email, password, deviceInfo: "admin-web" } });
+      const r = await api<AuthResponse>("/auth/login", { body: { email, password, deviceInfo: "admin-web" }, auth: false });
+      if (!r?.user || !r.accessToken || !r.refreshToken) throw new Error("Scholarity could not start your session. Please try again.");
       if (r.user.role !== "admin") { setErr("This console is for Scholarity administrators only."); return; }
       saveSession(r); onDone(r.user);
     } catch (e) { setErr(errMsg(e)); } finally { setBusy(false); }
@@ -46,17 +48,18 @@ function Login({ onDone }: { onDone: (m: MeDTO) => void }) {
           <Field label="Email" htmlFor="adm-email"><Input id="adm-email" type="email" value={email} onChange={(e) => setEmail(e.target.value)} required autoComplete="username" placeholder="admin@cmu.edu.ph" /></Field>
           <Field label="Password" htmlFor="adm-password"><PasswordInput id="adm-password" value={password} onChange={(e) => setPassword(e.target.value)} required autoComplete="current-password" placeholder="Enter your password" /></Field>
           <Button type="submit" loading={busy}>Sign in</Button>
+
         </form>
       </Card>
     </div>
   );
 }
 
-function Shell({ children }: { children: React.ReactNode }) {
+function Shell({ children, base, onLogout }: { children: React.ReactNode; base: string; onLogout?: () => Promise<void> }) {
   const { me, setMe } = useMe();
   const stats = useStats();
   const c = stats.data?.counts ?? {};
-  const [theme, setTheme] = useTheme("sch-admin-theme");
+  const [theme, setTheme] = useTheme(themeKey);
   const nav = useNavigate();
   const groups: { title: string; items: { to: string; label: string; icon: React.ElementType; count?: number }[] }[] = [
     { title: "", items: [{ to: "/", label: "Overview", icon: LayoutDashboard }] },
@@ -75,6 +78,7 @@ function Shell({ children }: { children: React.ReactNode }) {
     ] },
   ];
   const logout = async () => {
+    if (onLogout) { await onLogout(); return; }
     await api("/auth/logout", { body: { refreshToken: refreshToken() } }).catch(() => {});
     saveSession(null); setMe(null); nav("/");
   };
@@ -94,7 +98,7 @@ function Shell({ children }: { children: React.ReactNode }) {
             <div key={g.title} className="flex gap-1 md:flex-col">
               {g.title && <p className="hidden px-3 pb-1 pt-4 text-[11px] font-semibold uppercase tracking-wider text-muted md:block">{g.title}</p>}
               {g.items.map((i) => (
-                <NavLink key={i.to} to={i.to} end={i.to === "/"} className={({ isActive }) => cn("flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium", isActive ? "bg-brand-soft text-brand" : "text-fg hover:bg-surface-2")}>
+                <NavLink key={i.to} to={i.to === "/" ? base || "/" : base + i.to} end={i.to === "/"} className={({ isActive }) => cn("flex shrink-0 items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-medium", isActive ? "bg-brand-soft text-brand" : "text-fg hover:bg-surface-2")}>
                   <i.icon size={17} /> {i.label}
                   {!!i.count && <span className="ml-auto rounded-full bg-gold px-1.5 text-xs font-bold tabular-nums text-gold-fg">{i.count}</span>}
                 </NavLink>
@@ -125,15 +129,34 @@ export function PageHead({ title, sub, action }: { title: string; sub?: string; 
   );
 }
 
+export function QueryUnavailable({ error, retry }: { error: unknown; retry: () => unknown }) {
+  return <Alert tone="danger" title="Couldn't load this">{errMsg(error)} <Button variant="outline" size="sm" onClick={() => retry()}>Try again</Button></Alert>;
+}
+
 export function App() {
   const [me, setMe] = React.useState<MeDTO | null>(() => cachedMe());
   React.useEffect(() => setLogoutHandler(() => setMe(null)), []);
-  if (!me) return <Login onDone={setMe} />;
+  const [online, setOnline] = React.useState(navigator.onLine);
+  React.useEffect(() => {
+    const update = () => setOnline(navigator.onLine);
+    window.addEventListener("online", update);
+    window.addEventListener("offline", update);
+    return () => { window.removeEventListener("online", update); window.removeEventListener("offline", update); };
+  }, []);
+  const offline = !online && <div role="status" className="bg-warn-soft px-4 py-2 text-center text-sm">Offline. Reconnect to load data or save changes.</div>;
+  if (!me) return <>{offline}<Login onDone={setMe} /></>;
+  return <AdminDashboard me={me} setMe={setMe} offline={offline} />;
+}
+
+export function AdminDashboard({ base = "", me, setMe = () => {}, onLogout, offline }: {
+  base?: string; me: MeDTO; setMe?: (m: MeDTO | null) => void; onLogout?: () => Promise<void>; offline?: React.ReactNode;
+}) {
   return (
     <AuthCtx.Provider value={{ me, setMe }}>
-      <Shell>
+      {offline}
+      <Shell base={base} onLogout={onLogout}>
         <Routes>
-          <Route path="/" element={<Overview />} />
+          <Route index element={<Overview />} />
           <Route path="/reports" element={<Reports />} />
           <Route path="/verifications" element={<Verifications />} />
           <Route path="/users" element={<UsersPage />} />
@@ -143,7 +166,7 @@ export function App() {
           <Route path="/events" element={<EventsPage />} />
           <Route path="/campus" element={<CampusPage />} />
           <Route path="/organizations" element={<OrganizationsPage />} />
-          <Route path="*" element={<Navigate to="/" replace />} />
+          <Route path="*" element={<Navigate to={base || "/"} replace />} />
         </Routes>
       </Shell>
     </AuthCtx.Provider>

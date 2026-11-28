@@ -7,7 +7,7 @@ import {
   type AnnouncementDTO, type EventDTO, type CampusLocationDTO, type UniversityInfoDTO, type OrganizationDTO,
 } from "@scholarity/shared";
 import { api, errMsg, uploadImage, ApiError } from "../api";
-import { PageHead } from "../App";
+import { PageHead, QueryUnavailable } from "../App";
 
 function useSave<T>(fn: (v: T) => Promise<unknown>, done: string, after?: () => void) {
   const qc = useQueryClient();
@@ -24,6 +24,7 @@ function useSave<T>(fn: (v: T) => Promise<unknown>, done: string, after?: () => 
 function ImageField({ id, url, onChange }: { id: string; url: string | null; onChange: (v: { id: string; url: string } | null) => void }) {
   const toast = useToast();
   const [busy, setBusy] = React.useState(false);
+  React.useEffect(() => () => { if (url?.startsWith("blob:")) URL.revokeObjectURL(url); }, [url]);
   if (url) return (
     <div className="relative"><img src={url} alt="" className="max-h-48 w-full rounded-xl border border-border object-cover" />
       <button type="button" onClick={() => onChange(null)} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white"><X size={14} /></button></div>
@@ -31,9 +32,9 @@ function ImageField({ id, url, onChange }: { id: string; url: string | null; onC
   return (
     <label htmlFor={id} className="flex h-16 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-border text-sm text-muted hover:bg-surface-2">
       {busy ? "Uploading…" : <><ImagePlus size={16} /> Add image</>}
-      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={async (e) => {
-        const f = e.target.files?.[0]; if (!f) return; setBusy(true);
-        try { onChange(await uploadImage(f)); } catch (er) { toast(errMsg(er), "danger"); } finally { setBusy(false); }
+      <input id={id} type="file" accept="image/jpeg,image/png,image/webp" disabled={busy} className="sr-only" onChange={async (e) => {
+        const f = e.currentTarget.files?.[0]; e.currentTarget.value = ""; if (!f || busy) return; setBusy(true);
+        try { onChange(await uploadImage(f)); } catch (er) { toast(er instanceof ApiError && er.code === "upload_storage_full" ? "Image storage is full. Your draft is unchanged. You can continue without an image." : errMsg(er), "danger"); } finally { setBusy(false); }
       }} />
     </label>
   );
@@ -65,7 +66,7 @@ export function AnnouncementsPage() {
     <>
       <PageHead title="Announcements" sub="Publish official announcements and review Org Rep submissions. Publishing notifies every user." action={<Button onClick={() => open()}><Plus size={16} /> New announcement</Button>} />
       <Segmented className="mb-5 max-w-xl" value={status} onChange={setStatus} options={[{ value: "pending_approval", label: "To review" }, { value: "published", label: "Published" }, { value: "draft", label: "Drafts" }, { value: "archived", label: "Archived" }]} />
-      {q.isLoading ? <Skeleton className="h-32" /> : q.data!.length === 0 ? <EmptyState title="Nothing here" /> : (
+      {q.isError ? <QueryUnavailable error={q.error} retry={q.refetch} /> : !q.data ? <Skeleton className="h-32" /> : q.data.length === 0 ? <EmptyState title="Nothing here" /> : (
         <Card className="divide-y divide-border">
           {q.data!.map((a) => (
             <div key={a.id} className="flex flex-wrap items-center gap-3 p-4">
@@ -88,7 +89,7 @@ export function AnnouncementsPage() {
   );
 }
 
-function AnnouncementEditor({ f, setF, save }: { f: AnnForm | null; setF: (f: AnnForm | null) => void; save: ReturnType<typeof useSave<{ f: AnnForm; status: string }>> }) {
+function AnnouncementEditor({ f, setF, save }: { f: AnnForm | null; setF: React.Dispatch<React.SetStateAction<AnnForm | null>>; save: ReturnType<typeof useSave<{ f: AnnForm; status: string }>> }) {
   const orgs = useOrgs();
   const [preview, setPreview] = React.useState(false);
   if (!f) return null;
@@ -113,7 +114,7 @@ function AnnouncementEditor({ f, setF, save }: { f: AnnForm | null; setF: (f: An
         <div className="flex items-center justify-between"><span className="text-sm font-medium">Body (Markdown)</span><Button size="sm" variant="ghost" onClick={() => setPreview(!preview)}>{preview ? "Edit" : "Preview"}</Button></div>
         {preview ? <Card className="p-4"><Markdown source={f.body || "_Nothing yet_"} /></Card> : <Textarea id="an-body" aria-label="Body" value={f.body} onChange={(x) => setF({ ...f, body: x.target.value })} className="min-h-56 font-mono text-sm" />}
         {e.body && <p className="text-sm text-danger">{e.body}</p>}
-        <ImageField id="an-banner" url={f.banner?.url ?? null} onChange={(b) => setF({ ...f, banner: b })} />
+        <ImageField id="an-banner" url={f.banner?.url ?? null} onChange={(b) => setF((current) => current ? { ...current, banner: b } : current)} />
         <Switch id="an-pin" checked={f.pinned} onChange={(v) => setF({ ...f, pinned: v })} label="Pin to top of the Home feed" />
         {pending && <Field label="Review notes to the Org Rep" htmlFor="an-notes"><Textarea id="an-notes" value={f.reviewNotes} onChange={(x) => setF({ ...f, reviewNotes: x.target.value })} /></Field>}
       </div>
@@ -147,7 +148,7 @@ export function EventsPage() {
     <>
       <PageHead title="Events" sub="The university calendar. Published events send a notification and a reminder 24 hours before." action={<Button onClick={() => open()}><Plus size={16} /> New event</Button>} />
       <Segmented className="mb-5 max-w-md" value={status} onChange={setStatus} options={[{ value: "pending_approval", label: "To review" }, { value: "published", label: "Published" }, { value: "archived", label: "Archived" }]} />
-      {q.isLoading ? <Skeleton className="h-32" /> : q.data!.length === 0 ? <EmptyState title="Nothing here" /> : (
+      {q.isError ? <QueryUnavailable error={q.error} retry={q.refetch} /> : !q.data ? <Skeleton className="h-32" /> : q.data.length === 0 ? <EmptyState title="Nothing here" /> : (
         <Card className="divide-y divide-border">
           {q.data!.map((x) => (
             <div key={x.id} className="flex flex-wrap items-center gap-3 p-4">
@@ -181,7 +182,7 @@ export function EventsPage() {
               <Field label="Venue (if not on map)" htmlFor="ev-venue"><Input id="ev-venue" value={edit.venue} onChange={(x) => setEdit({ ...edit, venue: x.target.value })} /></Field>
             </div>
             <Field label="Description" htmlFor="ev-desc" error={e.description}><Textarea id="ev-desc" value={edit.description} onChange={(x) => setEdit({ ...edit, description: x.target.value })} className="min-h-32" /></Field>
-            <ImageField id="ev-cover" url={edit.cover?.url ?? null} onChange={(c) => setEdit({ ...edit, cover: c })} />
+            <ImageField id="ev-cover" url={edit.cover?.url ?? null} onChange={(c) => setEdit((current) => current ? { ...current, cover: c } : current)} />
             {edit.status === "pending_approval" && <Field label="Review notes to the Org Rep" htmlFor="ev-notes"><Textarea id="ev-notes" value={edit.reviewNotes} onChange={(x) => setEdit({ ...edit, reviewNotes: x.target.value })} /></Field>}
           </div>
         </Sheet>
@@ -340,7 +341,7 @@ export function OrganizationsPage() {
         </Sheet>
       )}
       <Sheet side="center" open={!!members} onClose={() => setMembers(null)} title={`${members?.name ?? ""} members`}>
-        {mem.isLoading ? <Skeleton className="h-20" /> : (mem.data?.length ?? 0) === 0 ? <p className="text-sm text-muted">No members yet. Representatives are added when you approve their verification request.</p> : (
+        {mem.isError ? <QueryUnavailable error={mem.error} retry={mem.refetch} /> : !mem.data ? <Skeleton className="h-20" /> : mem.data.length === 0 ? <p className="text-sm text-muted">No members yet. Representatives are added when you approve their verification request.</p> : (
           <ul className="divide-y divide-border">
             {mem.data!.map((m) => <li key={m.id} className="flex items-center justify-between py-2.5 text-sm"><span><span className="font-semibold">{m.display_name}</span> <span className="text-muted">{m.email}</span></span>{m.is_rep ? <Badge tone="gold">Rep{m.position ? ` · ${m.position}` : ""}</Badge> : <span className="text-muted">{m.position ?? "Member"}</span>}</li>)}
           </ul>

@@ -4,7 +4,7 @@ import { EyeOff, ShieldAlert, FileText, Search, ExternalLink } from "lucide-reac
 import { Alert, Badge, Button, Card, EmptyState, Field, Input, Segmented, Select, Sheet, Skeleton, Textarea, cn, fmtDate, timeAgo, useToast } from "@scholarity/ui";
 import { label, type DebateDTO, type ModerationAction } from "@scholarity/shared";
 import { api, errMsg, protectedBlobUrl } from "../api";
-import { PageHead } from "../App";
+import { PageHead, QueryUnavailable } from "../App";
 
 const useInvalidate = () => { const qc = useQueryClient(); return () => qc.invalidateQueries(); };
 
@@ -22,7 +22,7 @@ export function Reports() {
     <>
       <PageHead title="Reports" sub="Review reported posts, comments and Studebate arguments. Every action is written to the audit log." />
       <Segmented className="mb-5 max-w-md" value={status} onChange={setStatus} options={[{ value: "pending", label: "Pending" }, { value: "action_taken", label: "Actioned" }, { value: "dismissed", label: "Dismissed" }]} />
-      {q.isLoading ? <Skeleton className="h-40" /> : q.data!.length === 0 ? <EmptyState title="Queue is clear" body="No reports in this state." /> : (
+      {q.isError ? <QueryUnavailable error={q.error} retry={q.refetch} /> : !q.data ? <Skeleton className="h-40" /> : q.data.length === 0 ? <EmptyState title="Queue is clear" body="No reports in this state." /> : (
         <div className="flex flex-col gap-4">{q.data!.map((r) => <ReportCard key={r.id} r={r} />)}</div>
       )}
     </>
@@ -122,7 +122,7 @@ export function Verifications() {
     <>
       <PageHead title="Verifications" sub="Alumni, organization representatives, and students without CMU email access. Documents are private to administrators." />
       <Segmented className="mb-5 max-w-md" value={status} onChange={setStatus} options={[{ value: "pending", label: "Pending" }, { value: "approved", label: "Approved" }, { value: "rejected", label: "Rejected" }]} />
-      {q.isLoading ? <Skeleton className="h-40" /> : q.data!.length === 0 ? <EmptyState title="Nothing to review" /> : (
+      {q.isError ? <QueryUnavailable error={q.error} retry={q.refetch} /> : !q.data ? <Skeleton className="h-40" /> : q.data.length === 0 ? <EmptyState title="Nothing to review" /> : (
         <div className="grid gap-4 xl:grid-cols-2">{q.data!.map((v) => <VerificationCard key={v.id} v={v} />)}</div>
       )}
     </>

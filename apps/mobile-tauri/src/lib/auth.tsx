@@ -1,6 +1,8 @@
 import * as React from "react";
 import type { AuthResponse, MeDTO, RegisterInput } from "@scholarity/shared";
-import { api, onSession, refreshSession, setSession } from "./api";
+import { api, ApiError, getRefreshToken, onSession, refreshSession, setSession } from "./api";
+
+
 import { secureStore } from "./secureStore";
 import { queryClient } from "./query";
 import { getPushToken } from "./push";
@@ -25,13 +27,14 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   const setUser = React.useCallback((u: MeDTO) => {
     setUserState(u);
-    secureStore.set("me", JSON.stringify(u));
+    if (u.role === "admin") void secureStore.del("me");
+    else void secureStore.set("me", JSON.stringify(u));
   }, []);
 
   React.useEffect(() => {
     const off = onSession((r) => {
-      if (r) setUser(r.user);
-      else { setUserState(null); setStatus("guest"); secureStore.del("me"); }
+      if (r) { setUser(r.user); setStatus("authed"); }
+      else { setUserState(null); setStatus("guest"); void secureStore.del("me"); queryClient.clear(); }
     });
     return () => { off(); };
   }, [setUser]);
@@ -40,16 +43,25 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
   React.useEffect(() => {
     (async () => {
       const cached = await secureStore.get("me");
-      const hasRefresh = !!(await secureStore.get("refresh"));
+      const hasRefresh = !!(await getRefreshToken());
       if (!hasRefresh) return setStatus("guest");
-      if (cached) { setUserState(JSON.parse(cached)); setStatus("authed"); }
+      let cachedUser: MeDTO | null = null;
+      try { cachedUser = cached ? JSON.parse(cached) : null; } catch { /* ignore invalid stored profile */ }
+      if (cachedUser?.role === "admin") {
+        // Discard persistent admin sessions written by older local builds.
+        await Promise.all([secureStore.del("me"), secureStore.del("refresh")]);
+        if (!(await getRefreshToken())) return setStatus("guest");
+      }
+      const canRestore = cachedUser?.id && cachedUser.role !== "admin";
+      if (canRestore && cachedUser) { setUserState(cachedUser); setStatus("authed"); }
       const ok = await refreshSession();
       if (ok) setStatus("authed");
-      else if (!cached) setStatus("guest"); // offline first launch without a cached profile
+      else if (!canRestore) setStatus("guest");
     })();
   }, []);
 
   const finish = async (r: AuthResponse) => {
+    if (!r?.accessToken || !r.refreshToken || !r.user?.id) throw new ApiError(200, "invalid_response", "Scholarity could not start your session. Please try again.");
     await setSession(r);
     setStatus("authed");
     registerPush();
@@ -63,10 +75,11 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       await finish(await api<AuthResponse>("/auth/login", { body: { email, password, deviceInfo: navigator.userAgent.slice(0, 200) }, auth: false }));
     },
     async register(input) {
+
       await finish(await api<AuthResponse>("/auth/register", { body: input, auth: false }));
     },
     async logout() {
-      const refreshToken = await secureStore.get("refresh");
+      const refreshToken = await getRefreshToken();
       const fcmToken = await getPushToken().then((t) => t?.token).catch(() => undefined);
       await api("/auth/logout", { body: { refreshToken, fcmToken }, auth: false }).catch(() => {});
       await setSession(null);

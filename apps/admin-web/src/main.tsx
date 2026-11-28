@@ -6,7 +6,7 @@ import { ToastProvider } from "@scholarity/ui";
 import { App } from "./App";
 import "./styles.css";
 
-const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 1 } } });
+const qc = new QueryClient({ defaultOptions: { queries: { staleTime: 15_000, retry: 0, networkMode: "always" }, mutations: { networkMode: "always" } } });
 
 ReactDOM.createRoot(document.getElementById("root")!).render(
   <React.StrictMode>

@@ -4,10 +4,10 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { ChevronLeft, ChevronRight, MapPin, Clock, Building2, CalendarPlus, Search, Users } from "lucide-react";
 import { Avatar, Badge, Button, Card, Chip, EmptyState, Input, Markdown, Segmented, Select, cn, fmtDate, fmtTime, timeAgo } from "@scholarity/ui";
 import { ANNOUNCEMENT_CATEGORIES, EVENT_CATEGORIES, label, type AnnouncementDTO, type DashboardDTO, type EventDTO, type OrganizationDTO, type Paged } from "@scholarity/shared";
-import { api } from "../lib/api";
+import { api, publicApi } from "../lib/api";
 import { useAuth } from "../lib/auth";
 import { TabScreen, DetailScreen, SectionTitle } from "../components/Shell";
-import { AnnouncementCard, EventCard, DebateCard, PostCard, VerifyBanner, ErrorState, ListSkeleton, OfficialBadge, DateBlock } from "../components/cards";
+import { AnnouncementCard, EventCard, DebateCard, PostCard, ErrorState, ListSkeleton, OfficialBadge, DateBlock } from "../components/cards";
 
 // ---------------- Home ----------------
 export function Home() {
@@ -18,7 +18,7 @@ export function Home() {
   const d = q.data;
   return (
     <TabScreen>
-      <VerifyBanner />
+
       <section className="flex items-center gap-3.5 px-4 pt-5">
         <Link to="/profile" aria-label="View profile" className="shrink-0 rounded-full ring-2 ring-border transition hover:ring-brand">
           <Avatar name={user?.displayName ?? "CMUan"} src={user?.avatarUrl} size={48} />
@@ -63,7 +63,7 @@ export function Announcements() {
   React.useEffect(() => { const t = setTimeout(() => setQText(search), 300); return () => clearTimeout(t); }, [search]);
   const q = useInfiniteQuery({
     queryKey: ["announcements", cat, qText],
-    queryFn: ({ pageParam }) => api<Paged<AnnouncementDTO>>(`/announcements?${new URLSearchParams({ category: cat, q: qText, cursor: pageParam ?? "" })}`),
+    queryFn: ({ pageParam }) => publicApi<Paged<AnnouncementDTO>>(`/announcements?${new URLSearchParams({ category: cat, q: qText, cursor: pageParam ?? "" })}`),
     initialPageParam: null as string | null,
     getNextPageParam: (p) => p.nextCursor,
   });
@@ -94,7 +94,7 @@ export function Announcements() {
 
 export function AnnouncementDetail() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ["announcement", id], queryFn: () => api<AnnouncementDTO>(`/announcements/${id}`) });
+  const q = useQuery({ queryKey: ["announcement", id], queryFn: () => publicApi<AnnouncementDTO>(`/announcements/${id}`) });
   const a = q.data;
   return (
     <DetailScreen title="Announcement">
@@ -126,10 +126,10 @@ export function Calendar() {
   const [view, setView] = React.useState<"month" | "list">("month");
   const from = new Date(month.getFullYear(), month.getMonth(), 1);
   const to = new Date(month.getFullYear(), month.getMonth() + 1, 1);
-  const orgs = useQuery({ queryKey: ["orgs"], queryFn: () => api<OrganizationDTO[]>("/organizations") });
+  const orgs = useQuery({ queryKey: ["orgs"], queryFn: () => publicApi<OrganizationDTO[]>("/organizations") });
   const q = useQuery({
     queryKey: ["events", view, from.toISOString(), cat, org],
-    queryFn: () => api<EventDTO[]>(`/events?${new URLSearchParams({ from: view === "list" ? new Date().toISOString() : from.toISOString(), ...(view === "month" ? { to: to.toISOString() } : {}), category: cat, organizationId: org })}`),
+    queryFn: () => publicApi<EventDTO[]>(`/events?${new URLSearchParams({ from: view === "list" ? new Date().toISOString() : from.toISOString(), ...(view === "month" ? { to: to.toISOString() } : {}), category: cat, organizationId: org })}`),
   });
   const events = q.data ?? [];
   const byDay = React.useMemo(() => {
@@ -204,7 +204,7 @@ export function Calendar() {
 
 export function EventDetail() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ["event", id], queryFn: () => api<EventDTO>(`/events/${id}`) });
+  const q = useQuery({ queryKey: ["event", id], queryFn: () => publicApi<EventDTO>(`/events/${id}`) });
   const e = q.data;
   return (
     <DetailScreen title="Event">
@@ -245,10 +245,10 @@ function Row({ icon, title, sub }: { icon: React.ReactNode; title: string; sub?:
 
 // ---------------- Organizations ----------------
 export function Organizations() {
-  const q = useQuery({ queryKey: ["orgs"], queryFn: () => api<OrganizationDTO[]>("/organizations") });
+  const q = useQuery({ queryKey: ["orgs"], queryFn: () => publicApi<OrganizationDTO[]>("/organizations") });
   return (
     <DetailScreen title="Organizations">
-      {q.isLoading ? <ListSkeleton /> : q.error ? <ErrorState error={q.error} retry={q.refetch} /> : (
+      {q.isLoading ? <ListSkeleton /> : !q.data ? <ErrorState error={q.error} retry={q.refetch} /> : (
         <div className="flex flex-col gap-3 px-4 pt-4">
           {q.data!.map((o) => (
             <Link key={o.id} to={`/organizations/${o.id}`}>
@@ -266,7 +266,7 @@ export function Organizations() {
 
 export function OrganizationDetail() {
   const { id } = useParams();
-  const q = useQuery({ queryKey: ["org", id], queryFn: () => api<OrganizationDTO & { announcements: AnnouncementDTO[]; events: EventDTO[] }>(`/organizations/${id}`) });
+  const q = useQuery({ queryKey: ["org", id], queryFn: () => publicApi<OrganizationDTO & { announcements: AnnouncementDTO[]; events: EventDTO[] }>(`/organizations/${id}`) });
   const o = q.data;
   return (
     <DetailScreen title={o?.acronym ?? "Organization"}>

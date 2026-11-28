@@ -1,4 +1,5 @@
 import { z } from "zod";
+export { compressImage, guardVerificationPdf } from "./frontend-media.js";
 
 // ---------- Constants / RBAC ----------
 export const ROLES = ["student", "alumni", "org_rep", "admin"] as const;
