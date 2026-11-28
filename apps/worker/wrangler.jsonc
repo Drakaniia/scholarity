@@ -1,0 +1,39 @@
+{
+	"$schema": "node_modules/wrangler/config-schema.json",
+	"name": "scholarity-api",
+	"main": "src/index.ts",
+	"compatibility_date": "2026-11-28",
+	"compatibility_flags": [
+		"nodejs_compat"
+	],
+	"workers_dev": false,
+	"preview_urls": false,
+	"env": {
+		"demo": {
+			"workers_dev": false,
+			"preview_urls": false,
+			"observability": {
+				"enabled": true
+			},
+			"vars": {
+				"APP_ENV": "demo",
+				"DEMO_AUTH_MODE": "seeded",
+				"DEMO_OPEN_SIGNUP": "true",
+				"DEMO_MAINTENANCE": "false"
+			},
+			"triggers": {
+				"crons": [
+					"*/15 * * * *"
+				]
+			},
+			"d1_databases": [
+				{
+					"binding": "DEMO_DB",
+					"database_name": "scholarity-demo",
+					"database_id": "b7ef8fdd-4288-4c54-9782-9fa3f5fd734c",
+					"migrations_dir": "migrations"
+				}
+			]
+		}
+	}
+}

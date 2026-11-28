@@ -7,3 +7,7 @@ apps/api/uploads/protected/*
 .env
 target
 gen
+.wrangler
+.dev.vars
+.dev.vars.*
+!.dev.vars.example

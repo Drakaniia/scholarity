@@ -1,0 +1,25 @@
+{
+  "name": "@scholarity/worker",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "wrangler dev --env demo",
+    "migrate:local": "wrangler d1 migrations apply DEMO_DB --env demo --local",
+    "seed:demo": "node scripts/demo-seed.mjs",
+    "password:set": "node scripts/demo-seed.mjs --set-password",
+    "cleanup:users": "node scripts/cleanup-nonseed-users.mjs",
+    "typecheck": "tsc -p .",
+    "test": "node --test --test-concurrency=1 test/*.test.mjs scripts/*.test.mjs"
+  },
+  "dependencies": {
+    "@scholarity/shared": "workspace:*",
+    "hono": "^4.12.29",
+    "zod": "^4.6.7"
+  },
+  "devDependencies": {
+    "@cloudflare/workers-types": "^4",
+    "@types/node": "^26.6.6",
+    "typescript": "^7.0.2",
+    "wrangler": "^4"
+  }
+}

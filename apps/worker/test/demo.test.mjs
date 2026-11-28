@@ -1,0 +1,158 @@
+import { test } from 'node:test';
+import assert from 'node:assert/strict';
+import { readFile, readdir, mkdtemp, rm } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { getPlatformProxy, unstable_startWorker, unstable_convertConfigBindingsToStartWorkerBindings } from 'wrangler';
+import { accountSql, accounts } from '../scripts/demo-seed.mjs';
+import { hashPassword, checkPassword, randomToken, sha256 } from '../src/password.ts';
+
+const config = new URL('../wrangler.jsonc', import.meta.url).pathname.replace(/^\/(?=[A-Z]:)/i, '');
+const migrations = new URL('../migrations/', import.meta.url);
+const cookieSecret = 'local-test-only-never-use-this-secret-remotely';
+
+test('local workerd and D1: password lifecycle, permissions, media, reminders and session rotation', async (t) => {
+  const persist = await mkdtemp(join(tmpdir(), 'scholarity-d1-'));
+  const platform = await getPlatformProxy({ configPath: config, environment: 'demo', remoteBindings: false, persist: { path: join(persist, 'v3') } });
+  const db = platform.env.DEMO_DB;
+  let worker;
+  t.after(async () => { await worker?.dispose(); await platform.dispose(); await rm(persist, {recursive:true,force:true,maxRetries:5,retryDelay:100}); });
+  const { DatabaseSync } = await import('node:sqlite');
+  const sqlite = new DatabaseSync(':memory:');
+  for (const file of (await readdir(migrations)).sort()) sqlite.exec(await readFile(new URL(file,migrations),'utf8'));
+  const sql = sqlite.prepare(`SELECT sql FROM sqlite_master WHERE sql IS NOT NULL ORDER BY rowid`).all();
+  sqlite.close();
+  await db.batch(sql.map(({sql}) => db.prepare(sql)));
+  await db.batch([
+    db.prepare(`INSERT INTO roles(name) VALUES ('student'),('alumni'),('org_rep'),('admin')`),
+    db.prepare(`INSERT INTO media_storage(id) VALUES (1)`),
+    db.prepare(`INSERT INTO upload_headroom(id) VALUES (1)`),
+  ]);
+  const credentials = accounts.map(() => `password-${crypto.randomUUID()}`);
+  await db.prepare(accountSql(await Promise.all(credentials.map(hashPassword)))).run();
+  const fixture = await readFile(new URL('../scripts/fixtures/demo-content.sql', import.meta.url), 'utf8');
+  await db.batch(fixture.replace(/^--.*$/gm,'').split(';').map(s=>s.trim()).filter(Boolean).map(s=>db.prepare(s)));
+  const budget = 802_000;
+  const vars = {APP_ENV:'demo',DEMO_AUTH_MODE:'seeded',JWT_SECRET:cookieSecret,DEMO_STORAGE_BUDGET:String(budget),DEMO_OPEN_SIGNUP:'true'};
+  const bindings = unstable_convertConfigBindingsToStartWorkerBindings({vars});
+  worker = await unstable_startWorker({config, env:'demo', bindings, dev:{persist, ip:'127.0.0.1',port:0, testScheduled:true}});
+  let origin = await worker.url;
+  const restart = async () => {
+    await worker.dispose();
+    worker = await unstable_startWorker({config, env:'demo', bindings:unstable_convertConfigBindingsToStartWorkerBindings({vars}), dev:{persist, ip:'127.0.0.1',port:0, testScheduled:true}});
+    origin = await worker.url;
+  };
+  const req = (path, options={}) => fetch(new URL('/api'+path, origin),options);
+  const json = (body,token) => ({method:'POST',headers:{'Content-Type':'application/json',...(token?{Authorization:`Bearer ${token}`}:{})}, body:JSON.stringify(body)});
+  const headers = token => ({Authorization:`Bearer ${token}`});
+  const check = async (request,status) => { const response = await request; assert.equal(response.status,status,response.status===status?'':await response.clone().text()); return response; };
+  const login = async i => (await check(req('/auth/login',json({email:accounts[i].email,password:credentials[i]})),200)).json();
+  assert.equal((await (await check(req('/announcements'),200)).json()).items.length,1);
+  const signup = {email:'classmate@example.com', password:'classmate-test-only-password', displayName:'Demo Classmate', consent:true};
+  await check(req('/auth/register',json({...signup,password:undefined})),400);
+  await check(req('/auth/register',json({...signup,password:'short'})),400);
+  await check(req('/auth/register',json({...signup,role:'admin'})),400);
+  await check(req('/auth/register',json({...signup,email:accounts[0].email})),400);
+  const response = await check(req('/auth/register',json(signup)),201);
+  assert.match(response.headers.get('cache-control'),/no-store/);
+  const account = await response.json();
+  assert.equal('signInCode' in account,false);
+  assert.equal(account.user.role,'student');
+  assert.equal(account.user.emailVerified,false);
+  await check(req('/auth/register',json({...signup,email:'CLASSMATE@EXAMPLE.COM'})),409);
+  await check(req('/admin/stats',{headers:headers(account.accessToken)}),403);
+  await check(req('/posts',json({body:'Joined without verification.',category:'academics'},account.accessToken)),201);
+  const signedIn = await (await check(req('/auth/login',json(signup)),200)).json();
+  assert.equal(signedIn.user.id,account.user.id);
+  const change = {currentPassword:signup.password,newPassword:'replacement-test-only-password'};
+  await check(req('/auth/change-password',json(change)),401);
+  await check(req('/auth/change-password',json({...change,currentPassword:'incorrect'},account.accessToken)),400);
+  await check(req('/auth/change-password',json({...change,newPassword:'short'},account.accessToken)),400);
+  await check(req('/auth/change-password',json(change,account.accessToken)),200);
+  for (const session of [account,signedIn]) {
+    await check(req('/auth/me',{headers:headers(session.accessToken)}),401);
+    await check(req('/auth/refresh',json({refreshToken:session.refreshToken})),401);
+  }
+  await check(req('/auth/login',json(signup)),401);
+  vars.DEMO_MAINTENANCE = 'true';
+  await restart();
+  assert.deepEqual(await (await check(req('/health'),200)).json(),{ok:true,maintenance:true});
+  await check(req('/announcements'),200);
+  for (const path of ['/auth/register','/auth/login','/auth/refresh','/auth/logout','/auth/change-password']) {
+    const response = await check(req(path,json({})),503);
+    assert.equal((await response.json()).error.code,'maintenance');
+  }
+  await check(req('/media',{method:'POST',body:new FormData(),headers:headers(credentials)}),503);
+  await check(fetch(new URL('/__scheduled?cron=*/15+*+*+*+*', origin)),200);
+  vars.DEMO_MAINTENANCE = 'false';
+  await restart();
+  assert.deepEqual(await (await check(req('/health'),200)).json(),{ok:true,maintenance:false});
+  await check(req('/auth/login',json({...signup,password:change.newPassword})),200);
+  const oldCode = randomToken();
+  await db.prepare('UPDATE users SET password_hash=? WHERE id=?').bind(`demo-token-v1$${await sha256(oldCode)}`,account.user.id).run();
+  await check(req('/auth/login',json({...signup,password:oldCode})),401);
+  const admin = await login(0), student = await login(1), other = await login(2);
+  assert.equal(admin.user.role,'admin');
+  await check(req('/admin/stats',{headers:headers(student.accessToken)}),403);
+  const form = new FormData(); form.set('fixture','demo-id'); form.set('requestedRole','student');
+  const verification = await (await check(req('/verification',{method:'POST',headers:headers(student.accessToken),body:form}),201)).json();
+  const docs = await (await check(req('/admin/verification-requests',{headers:headers(admin.accessToken)}),200)).json();
+  const doc = docs.find(d=>d.id===verification.id);
+  assert.ok(doc);
+  const path = doc.document_url.replace(/^\/api/,'');
+  await check(req(path),401);
+  await check(req(path,{headers:headers(other.accessToken)}),404);
+  await check(req(`/media/${doc.document_media_id}`),404);
+  const protectedResponse = await check(req(path,{headers:headers(admin.accessToken)}),200);
+  assert.equal(protectedResponse.headers.get('cache-control'),'private, no-store');
+  assert.match(await protectedResponse.text(),/NOT A REAL ID/);
+  const imageFixture = new FormData(); imageFixture.set('fixture','demo-id-image'); imageFixture.set('requestedRole','student');
+  const imageVerification = await (await check(req('/verification',{method:'POST',headers:headers(other.accessToken),body:imageFixture}),201)).json();
+  const imageDocs = await (await check(req('/admin/verification-requests',{headers:headers(admin.accessToken)}),200)).json();
+  const imagePath = imageDocs.find(d=>d.id===imageVerification.id).document_url.replace(/^\/api/,'');
+  const png = await check(req(imagePath,{headers:headers(admin.accessToken)}),200);
+  assert.equal(png.headers.get('content-type'),'image/png');
+  assert.equal(Buffer.from(await png.arrayBuffer()).subarray(0,8).toString('hex'),'89504e470d0a1a0a');
+  const review = await Promise.all(['approve','approve'].map(action=>req(`/admin/verification-requests/${verification.id}/${action}`,json({},admin.accessToken))));
+  assert.deepEqual(review.map(r=>r.status).sort(),[200,404]);
+  const after = await (await check(req('/auth/me',{headers:headers(student.accessToken)}),200)).json();
+  assert.equal(after.verificationStatus,'verified');
+  const upload = (size,key) => { const data = new FormData(); const jpg = new Uint8Array(size); jpg.set([255,216,255]); data.set('file',new Blob([jpg]),'demo.jpg'); return req('/media',{method:'POST',headers:{...headers(student.accessToken),'Idempotency-Key':key},body:data}); };
+  await check(upload(800001,crypto.randomUUID()),413);
+  const fullSizeKey = crypto.randomUUID();
+  await check(upload(800000,fullSizeKey),201);
+  await check(upload(800000,fullSizeKey),201);
+  const used = (await db.prepare('SELECT used_bytes FROM media_storage').first()).used_bytes;
+  const id = crypto.randomUUID();
+  const exact = await Promise.all([upload(budget-used,id),upload(budget-used,crypto.randomUUID())]);
+  assert.deepEqual(exact.map(r=>r.status).sort(),[201,507]);
+  const image = await exact.find(r=>r.status===201).json();
+  await check(req(image.url.replace(/^\/api/,'')),404);
+  const post = await (await check(req('/posts',json({body:'A formatted demo post.',category:'academics',mediaId:image.id},student.accessToken)),201)).json();
+  assert.equal((await check(req(image.url.replace(/^\/api/,'')),200)).headers.get('Content-Type'),'image/jpeg');
+  assert.equal((await (await check(upload(10,crypto.randomUUID()),507)).json()).error.code,'upload_storage_full');
+  await check(req('/posts',json({body:'Posting still works when uploads are full.',category:'academics'},student.accessToken)),201);
+  await check(req(`/posts/${post.id}/comments`,json({body:'Comments still work.'},student.accessToken)),201);
+  await check(fetch(new URL('/__scheduled?cron=*/15+*+*+*+*', origin)),200);
+  await check(fetch(new URL('/__scheduled?cron=*/15+*+*+*+*', origin)),200);
+  const alerts = await (await check(req('/notifications',{headers:headers(student.accessToken)}),200)).json();
+  assert.equal(alerts.filter(x=>x.type==='event_reminder').length,1);
+  const rotated = await (await check(req('/auth/refresh', json({refreshToken:student.refreshToken})),200)).json();
+  await check(req('/auth/refresh',json({refreshToken:student.refreshToken})),401);
+  await check(req('/auth/refresh',json({refreshToken:rotated.refreshToken})),401);
+});
+
+test('standard PBKDF2 v1 hashes are compatible with the original WebCrypto verifier', async () => {
+  const password = 'test-long-password-fixture';
+  const stored = await hashPassword(password);
+  assert.match(stored, /^pbkdf2-sha256-v1\$100000\$[a-f0-9]{32}\$[a-f0-9]{64}$/);
+  const [, , salt, digest] = stored.split('$');
+  const key = await crypto.subtle.importKey('raw',new TextEncoder().encode(password),'PBKDF2',false,['deriveBits']);
+  const bits = await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:100000,salt:Buffer.from(salt,'hex')},key,256);
+  assert.equal(Buffer.from(bits).toString('hex'),digest);
+  assert.equal(await checkPassword(password,stored.replace('100000','1000')),false);
+  const legacySalt = crypto.getRandomValues(new Uint8Array(16));
+  const legacyBits = await crypto.subtle.deriveBits({name:'PBKDF2',hash:'SHA-256',iterations:600000,salt:legacySalt},key,256);
+  const legacyHash = `pbkdf2-sha256-v1$600000$${Buffer.from(legacySalt).toString('hex')}$${Buffer.from(legacyBits).toString('hex')}`;
+  assert.equal(await checkPassword(password,legacyHash),true);
+});
