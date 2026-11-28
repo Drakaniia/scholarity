@@ -1,0 +1,137 @@
+/*
+ * Scholarity design tokens — CMU Green & Gold.
+ * Layout concept: calm, green-tinted paper surfaces; gold reserved for "official" and primary emphasis;
+ * stance colors (pro/con/neutral) form their own small semantic set for Studebate.
+ * Import AFTER `@import "tailwindcss"` in each app.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --bg: #f4f7f3;
+  --surface: #ffffff;
+  --surface-2: #eaf0e8;
+  --fg: #0f1b14;
+  --muted: #56655b;
+  --border: #d5dfd3;
+  --brand: #0b5d3b;          /* CMU green */
+  --brand-fg: #ffffff;
+  --brand-soft: #dcefe3;
+  --gold: #e7a900;           /* CMU gold */
+  --gold-fg: #2a1d00;
+  --gold-soft: #fff2c7;
+  --pro: #13795b;
+  --pro-soft: #d8f1e7;
+  --con: #b4402a;
+  --con-soft: #fbe2dc;
+  --neutral: #5a6478;
+  --neutral-soft: #e4e8f0;
+  --danger: #b42318;
+  --danger-soft: #fee4e2;
+  --warn: #9a6700;
+  --warn-soft: #fff4d6;
+  --ring: #0b5d3b55;
+  --series-1: #18885a;       /* chart series, validated for CVD (dataviz) */
+  --series-2: #5b5bd6;
+  --shadow: 0 1px 2px #0f1b140d, 0 4px 16px #0f1b140a;
+  color-scheme: light;
+}
+
+.dark {
+  --bg: #0b130f;
+  --surface: #121d17;
+  --surface-2: #1a2820;
+  --fg: #e8f0ea;
+  --muted: #9aab9f;
+  --border: #2a3c31;
+  --brand: #2ea86b;
+  --brand-fg: #04140b;
+  --brand-soft: #173826;
+  --gold: #f5c542;
+  --gold-fg: #241900;
+  --gold-soft: #3a2f0e;
+  --pro: #4fcf9b;
+  --pro-soft: #163a2c;
+  --con: #f08a72;
+  --con-soft: #3d1f18;
+  --neutral: #a4aec4;
+  --neutral-soft: #262c3a;
+  --danger: #f97066;
+  --danger-soft: #3d1a17;
+  --warn: #f5c542;
+  --warn-soft: #3a2f0e;
+  --ring: #2ea86b66;
+  --series-1: #33a86f;
+  --series-2: #8587ee;
+  --shadow: 0 1px 2px #0006, 0 4px 16px #0004;
+  color-scheme: dark;
+}
+
+@theme inline {
+  --color-bg: var(--bg);
+  --color-surface: var(--surface);
+  --color-surface-2: var(--surface-2);
+  --color-fg: var(--fg);
+  --color-muted: var(--muted);
+  --color-border: var(--border);
+  --color-brand: var(--brand);
+  --color-brand-fg: var(--brand-fg);
+  --color-brand-soft: var(--brand-soft);
+  --color-gold: var(--gold);
+  --color-gold-fg: var(--gold-fg);
+  --color-gold-soft: var(--gold-soft);
+  --color-pro: var(--pro);
+  --color-pro-soft: var(--pro-soft);
+  --color-con: var(--con);
+  --color-con-soft: var(--con-soft);
+  --color-neutral: var(--neutral);
+  --color-neutral-soft: var(--neutral-soft);
+  --color-danger: var(--danger);
+  --color-danger-soft: var(--danger-soft);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --font-display: "Bricolage Grotesque Variable", "Bricolage Grotesque", ui-sans-serif, system-ui, sans-serif;
+  --font-sans: "Inter Variable", "Inter", ui-sans-serif, system-ui, -apple-system, "Segoe UI", sans-serif;
+  --color-series-1: var(--series-1);
+  --color-series-2: var(--series-2);
+  --shadow-card: var(--shadow);
+}
+
+@layer base {
+  html { accent-color: var(--brand); }
+  html, body, #root { height: 100%; }
+  body {
+    background: var(--bg);
+    color: var(--fg);
+    font-family: var(--font-sans);
+    overflow-wrap: break-word;
+    -webkit-font-smoothing: antialiased;
+    -webkit-tap-highlight-color: transparent;
+  }
+  h1, h2, h3 { font-family: var(--font-display); text-wrap: balance; letter-spacing: -0.01em; }
+  :focus-visible { outline: 2px solid var(--brand); outline-offset: 2px; }
+  @media (forced-colors: active) {
+    :focus-visible { outline: 2px solid Highlight; }
+  }
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after { animation-duration: 0.01ms !important; transition-duration: 0.01ms !important; }
+  }
+}
+
+/* Rendered markdown (announcements, campus info) */
+.prose-sch { line-height: 1.65; max-width: 65ch; }
+.prose-sch p { text-wrap: pretty; }
+.prose-sch p, .prose-sch ul, .prose-sch ol { margin: 0 0 0.85em; }
+.prose-sch ul { list-style: disc; padding-left: 1.25em; }
+.prose-sch ol { list-style: decimal; padding-left: 1.25em; }
+.prose-sch h1, .prose-sch h2, .prose-sch h3 { font-weight: 700; margin: 1.1em 0 0.4em; }
+.prose-sch a { color: var(--brand); text-decoration: underline; }
+.prose-sch em { color: var(--muted); }
+.prose-sch strong { font-weight: 650; }
+.prose-sch blockquote { border-left: 3px solid var(--gold); padding-left: 0.8em; color: var(--muted); }
+
+.no-scrollbar::-webkit-scrollbar { display: none; }
+.no-scrollbar { scrollbar-width: none; }
+
+@keyframes sheet-up { from { transform: translateY(100%); } to { transform: translateY(0); } }
+@keyframes fade-in { from { opacity: 0; } to { opacity: 1; } }
+@keyframes pop-in { from { opacity: 0; transform: translateY(8px) scale(.98); } to { opacity: 1; transform: none; } }

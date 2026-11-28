@@ -1,0 +1,9 @@
+node_modules
+dist
+.data
+apps/api/uploads/public/*
+apps/api/uploads/protected/*
+!apps/api/uploads/**/.gitkeep
+.env
+target
+gen

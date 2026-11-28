@@ -1,0 +1,23 @@
+{
+  "$schema": "https://schema.tauri.app/config/2",
+  "productName": "Scholarity",
+  "version": "0.1.0",
+  "identifier": "ph.edu.cmu.scholarity",
+  "build": {
+    "beforeDevCommand": "pnpm dev",
+    "devUrl": "http://localhost:1420",
+    "beforeBuildCommand": "pnpm build",
+    "frontendDist": "../dist"
+  },
+  "app": {
+    "windows": [{ "title": "Scholarity", "width": 420, "height": 860, "resizable": true }],
+    "security": {
+      "csp": "default-src 'self'; img-src 'self' data: blob: http://localhost:4000 http://10.0.2.2:4000 https://*.tile.openstreetmap.org https://tile.openstreetmap.org https:; connect-src 'self' ipc: http://ipc.localhost http://localhost:4000 http://10.0.2.2:4000 https://tile.openstreetmap.org https:; style-src 'self' 'unsafe-inline'; font-src 'self' data:; worker-src 'self' blob:; script-src 'self'"
+    }
+  },
+  "bundle": {
+    "active": true,
+    "targets": "all",
+    "icon": ["icons/32x32.png", "icons/128x128.png", "icons/128x128@2x.png", "icons/icon.icns", "icons/icon.ico"]
+  }
+}

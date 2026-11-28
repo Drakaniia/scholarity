@@ -1,0 +1,15 @@
+{
+  "name": "scholarity",
+  "private": true,
+  "version": "0.1.0",
+  "type": "module",
+  "scripts": {
+    "dev:api": "pnpm --filter @scholarity/api dev",
+    "dev:mobile": "pnpm --filter @scholarity/mobile-tauri dev",
+    "dev:admin": "pnpm --filter @scholarity/admin-web dev",
+    "seed": "pnpm --filter @scholarity/api seed",
+    "test": "pnpm --filter @scholarity/api test",
+    "typecheck": "pnpm -r typecheck",
+    "build": "pnpm -r build"
+  }
+}

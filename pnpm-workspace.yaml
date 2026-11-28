@@ -1,0 +1,7 @@
+packages:
+  - "packages/*"
+  - "apps/*"
+allowBuilds:
+  '@firebase/util': false
+  esbuild: true
+  protobufjs: false
