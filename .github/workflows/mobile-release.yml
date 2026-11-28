@@ -74,8 +74,13 @@ jobs:
       - name: Install Android NDK
         working-directory: .
         run: |
-          yes | sdkmanager --licenses > /dev/null || true
-          sdkmanager "ndk;27.2.12479018"
+          SDK_MANAGER="${ANDROID_HOME}/cmdline-tools/latest/bin/sdkmanager"
+          if [[ ! -x "${SDK_MANAGER}" ]]; then
+            echo "::error::Android SDK manager not found at ${SDK_MANAGER}."
+            exit 1
+          fi
+          yes | "${SDK_MANAGER}" --licenses > /dev/null || true
+          "${SDK_MANAGER}" "ndk;27.2.12479018"
           echo "NDK_HOME=${ANDROID_HOME}/ndk/27.2.12479018" >> "${GITHUB_ENV}"
 
       - name: Set up Rust
