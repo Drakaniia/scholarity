@@ -47,6 +47,18 @@ test('local workerd and D1: password lifecycle, permissions, media, reminders an
   const headers = token => ({Authorization:`Bearer ${token}`});
   const check = async (request,status) => { const response = await request; assert.equal(response.status,status,response.status===status?'':await response.clone().text()); return response; };
   const login = async i => (await check(req('/auth/login',json({email:accounts[i].email,password:credentials[i]})),200)).json();
+  const android = 'http://tauri.localhost';
+  const preflight = origin => req('/auth/login',{method:'OPTIONS',headers:{Origin:origin,'Access-Control-Request-Method':'POST','Access-Control-Request-Headers':'content-type'}});
+  const pre = await check(preflight(android),204);
+  assert.equal(pre.headers.get('access-control-allow-origin'),android);
+  assert.match(pre.headers.get('access-control-allow-headers'),/content-type/i);
+  assert.equal((await preflight('https://other.example')).headers.get('access-control-allow-origin'),null);
+  const request = json({email:accounts[1].email,password:credentials[1]});
+  request.headers.Origin = android;
+  const nativeLogin = await check(req('/auth/login',request),200);
+  assert.equal(nativeLogin.headers.get('access-control-allow-origin'),android);
+  const nativeSession = await nativeLogin.json();
+  await check(req('/auth/me',{headers:{Origin:android,...headers(nativeSession.accessToken)}}),200);
   assert.equal((await (await check(req('/announcements'),200)).json()).items.length,1);
   const signup = {email:'classmate@example.com', password:'classmate-test-only-password', displayName:'Demo Classmate', consent:true};
   await check(req('/auth/register',json({...signup,password:undefined})),400);

@@ -1,4 +1,5 @@
 import { Hono } from "hono";
+import { cors } from "hono/cors";
 
 import type { ContentfulStatusCode } from "hono/utils/http-status";
 import { invocation, type AppEnv, type Bindings } from "./env.js";
@@ -14,6 +15,12 @@ import { sendEventReminders } from "./notify.js";
 import { batch, NOW } from "./db.js";
 
 const app = new Hono<AppEnv>();
+// The packaged Android WebView uses Tauri's default HTTP asset origin.
+app.use("/api/*", cors({
+  origin: ["http://tauri.localhost"],
+  allowMethods: ["GET", "HEAD", "POST", "PATCH", "PUT", "DELETE", "OPTIONS"],
+  allowHeaders: ["Authorization", "Content-Type", "Idempotency-Key"],
+}));
 const enabled = (env: Bindings) => env.APP_ENV === "demo" && env.DEMO_AUTH_MODE === "seeded";
 app.use("*", async (c, next) => {
   c.header("X-Content-Type-Options", "nosniff");
