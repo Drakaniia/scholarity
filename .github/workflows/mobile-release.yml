@@ -5,6 +5,9 @@ on:
     tags:
       - "mobile-v*"
 
+env:
+  VITE_API_URL: ${{ vars.VITE_API_URL }}
+
 permissions:
   contents: read
 
@@ -23,6 +26,18 @@ jobs:
     outputs:
       version: ${{ steps.tag.outputs.version }}
     steps:
+      - name: Require a public HTTPS API origin for native builds
+        run: |
+          node --input-type=module <<'NODE'
+          const raw = process.env.VITE_API_URL;
+          const url = URL.canParse(raw) ? new URL(raw) : null;
+          if (!url || url.protocol !== 'https:' || ![url.origin, `${url.origin}/`].includes(raw) ||
+              /^(localhost|.*\.localhost|127\..*|0\.0\.0\.0|\[::1\])$/i.test(url.hostname)) {
+            console.error('::error::Set the VITE_API_URL repository variable to the HTTPS origin of the native API, without /api.');
+            process.exit(1);
+          }
+          NODE
+
       - name: Read semantic version from tag
         id: tag
         run: |
