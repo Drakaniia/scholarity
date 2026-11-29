@@ -152,9 +152,9 @@ jobs:
       - name: Stage Android artifacts
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          apks=(src-tauri/gen/android/app/build/outputs/apk/release/*.apk)
-          aabs=(src-tauri/gen/android/app/build/outputs/bundle/release/*.aab)
+          shopt -s nullglob globstar
+          apks=(src-tauri/gen/android/app/build/outputs/apk/**/release/*.apk)
+          aabs=(src-tauri/gen/android/app/build/outputs/bundle/**/*.aab)
           if [[ ${#apks[@]} -ne 1 || ${#aabs[@]} -ne 1 ]]; then
             echo "::error::Expected exactly one release APK and one release AAB."
             exit 1
@@ -172,6 +172,7 @@ jobs:
           retention-days: 5
 
   ios:
+    if: vars.ENABLE_IOS_RELEASE == 'true'
     name: Build iOS IPA
     needs: prepare
     runs-on: macos-latest
@@ -274,6 +275,9 @@ jobs:
   release:
     name: Publish GitHub Release
     needs: [prepare, android, ios]
+    if: >-
+      !cancelled() && needs.prepare.result == 'success' && needs.android.result == 'success' &&
+      (needs.ios.result == 'success' || (needs.ios.result == 'skipped' && vars.ENABLE_IOS_RELEASE != 'true'))
     runs-on: ubuntu-latest
     permissions:
       contents: write
@@ -291,14 +295,17 @@ jobs:
       - name: Create GitHub Release
         run: |
           set -euo pipefail
-          shopt -s nullglob
-          assets=("${RUNNER_TEMP}"/release-artifacts/*)
-          if [[ ${#assets[@]} -ne 3 ]]; then
-            echo "::error::Expected the Android APK, Android AAB, and iOS IPA before publishing."
-            exit 1
+          prefix="${RUNNER_TEMP}/release-artifacts/Scholarity-${APP_VERSION}"
+          assets=("${prefix}-android.apk" "${prefix}-android.aab")
+          if [[ "${{ needs.ios.result }}" == success ]]; then
+            assets+=("${prefix}-ios.ipa")
           fi
+          for asset in "${assets[@]}"; do
+            [[ -s "$asset" ]] || { echo "::error::Missing release asset: ${asset##*/}"; exit 1; }
+          done
           gh release create "${GITHUB_REF_NAME}" \
             "${assets[@]}" \
+            --repo "${GITHUB_REPOSITORY}" \
             --verify-tag \
             --title "Scholarity Mobile ${APP_VERSION}" \
             --generate-notes
