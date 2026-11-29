@@ -32,6 +32,12 @@ pnpm password:set --remote --expect-db YOUR_DEMO_UUID
 
 Re-enter the UUID, enter the **existing email**, check the target email shown, then type `RESET`. At the two hidden prompts, enter the same new password (12–128 characters). Do not pass passwords in command arguments, environment variables, SQL, or chat. The script uses the Worker's password hasher locally. It changes only that account's password hash, session version, and modification timestamp. The session-version check invalidates old access tokens and the D1 trigger revokes outstanding refresh tokens in the same update. Wait for the confirmation before having the user sign in again. No new database, deployment, or change to `JWT_SECRET` is needed for a password reset on a password-enabled deployment.
 
+## GitHub Actions: Worker CI and deployment
+
+Pull requests typecheck and test the API against local workerd/D1, build the hosted sites, and dry-run all three Worker bundles without Cloudflare credentials. Pushes to `main` repeat those checks, apply pending demo D1 migrations, deploy the API before its two callers, and require `/api/health` to return healthy JSON through each public site. Mobile release tags are independent.
+
+Before the first main deployment, configure repository Actions secrets `CLOUDFLARE_ACCOUNT_ID` and `CLOUDFLARE_API_TOKEN` (scope the token to the target account with Workers Scripts Edit and D1 Edit). Set Actions variables `WORKERS_STUDENT_URL` and `WORKERS_ADMIN_URL` to the respective public HTTPS site origins, without `/api`. Keep `JWT_SECRET` on the API Worker itself. CI never seeds accounts or resets passwords.
+
 ## Cloudflare credentials and launch checks
 
 For an initial launch only: configure the named `demo` binding for the intended Free D1 database `scholarity-demo`, apply migrations (`pnpm exec wrangler d1 migrations apply DEMO_DB --env demo --remote`), then initialize fixtures with `pnpm seed:demo --remote --expect-db YOUR_DEMO_UUID` from `apps/worker`. Both account commands require an explicit target and reject CI and redirected input/output. Configure `JWT_SECRET` through `pnpm exec wrangler secret put JWT_SECRET --env demo`; never put it in a static build.

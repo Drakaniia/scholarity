@@ -1,0 +1,72 @@
+name: Cloudflare Workers
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: workers-${{ github.ref }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  workers:
+    runs-on: ubuntu-latest
+    timeout-minutes: 25
+    defaults:
+      run:
+        working-directory: apps/worker
+    steps:
+      - uses: actions/checkout@v4
+      - uses: pnpm/action-setup@v4
+        with:
+          version: 10
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 24
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+        working-directory: .
+      - run: pnpm typecheck
+      - run: pnpm test
+      - name: Build hosted frontend assets
+        run: |
+          pnpm --dir ../mobile-tauri exec vite build --mode demo
+          pnpm --dir ../admin-web exec vite build --mode demo
+      - name: Validate all Worker bundles offline
+        run: |
+          pnpm exec wrangler deploy --env demo --dry-run
+          pnpm exec wrangler deploy --config wrangler.student.jsonc --dry-run
+          pnpm exec wrangler deploy --config wrangler.admin.jsonc --dry-run
+      - name: Deploy private API, then the public sites
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+          STUDENT_URL: ${{ vars.WORKERS_STUDENT_URL }}
+          ADMIN_URL: ${{ vars.WORKERS_ADMIN_URL }}
+        run: |
+          : "${CLOUDFLARE_API_TOKEN:?Missing Cloudflare token}" "${CLOUDFLARE_ACCOUNT_ID:?Missing Cloudflare account ID}"
+          : "${STUDENT_URL:?Set WORKERS_STUDENT_URL}" "${ADMIN_URL:?Set WORKERS_ADMIN_URL}"
+          pnpm exec wrangler d1 migrations apply DEMO_DB --env demo --remote
+          pnpm exec wrangler deploy --env demo
+          pnpm exec wrangler deploy --config wrangler.student.jsonc
+          pnpm exec wrangler deploy --config wrangler.admin.jsonc
+      - name: Verify API through both public sites
+        if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+        env:
+          STUDENT_URL: ${{ vars.WORKERS_STUDENT_URL }}
+          ADMIN_URL: ${{ vars.WORKERS_ADMIN_URL }}
+        run: |
+          set -o pipefail
+          for site in "$STUDENT_URL" "$ADMIN_URL"; do
+            url="${site%/}/api/health"
+            for attempt in {1..6}; do
+              if curl --proto '=https' -fsS --max-time 10 "$url" | jq -se 'length == 1 and (.[0] | .ok == true and .maintenance == false)'; then break; fi
+              if [[ $attempt == 6 ]]; then echo "::error::API unavailable at $url"; exit 1; fi
+              sleep 5
+            done
+          done
