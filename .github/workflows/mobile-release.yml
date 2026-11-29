@@ -186,6 +186,39 @@ jobs:
           if-no-files-found: error
           retention-days: 5
 
+  android-smoke:
+    name: Sign in on the signed Android APK
+    needs: [prepare, android]
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    env:
+      APK_NAME: Scholarity-${{ needs.prepare.outputs.version }}-android.apk
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
+
+      - uses: actions/download-artifact@v4
+        with:
+          name: mobile-android-${{ needs.prepare.outputs.version }}
+          path: ${{ runner.temp }}/smoke-artifacts
+
+      - name: Enable KVM for the emulator
+        run: |
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
+          sudo udevadm control --reload-rules
+          sudo udevadm trigger --name-match=kvm
+
+      - uses: reactivecircus/android-emulator-runner@v2
+        with:
+          api-level: 35
+          target: google_apis
+          arch: x86_64
+          enable-hw-keyboard: true
+          disable-spellchecker: true
+          profile: pixel_6
+          script: python3 .github/scripts/android-release-smoke.py "$RUNNER_TEMP/smoke-artifacts/$APK_NAME"
+
   ios:
     if: vars.ENABLE_IOS_RELEASE == 'true'
     name: Build iOS IPA
@@ -289,9 +322,10 @@ jobs:
 
   release:
     name: Publish GitHub Release
-    needs: [prepare, android, ios]
+    needs: [prepare, android, android-smoke, ios]
     if: >-
       !cancelled() && needs.prepare.result == 'success' && needs.android.result == 'success' &&
+      needs.android-smoke.result == 'success' &&
       (needs.ios.result == 'success' || (needs.ios.result == 'skipped' && vars.ENABLE_IOS_RELEASE != 'true'))
     runs-on: ubuntu-latest
     permissions:
