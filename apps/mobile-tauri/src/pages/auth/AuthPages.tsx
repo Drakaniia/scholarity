@@ -1,5 +1,5 @@
 import * as React from "react";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, Navigate, useNavigate, useSearchParams } from "react-router-dom";
 import { Alert, Button, Field, Input, PasswordInput, Sheet, useToast } from "@scholarity/ui";
 import type { MeDTO } from "@scholarity/shared";
 import { useAuth } from "../../lib/auth";
@@ -20,30 +20,42 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: st
 }
 
 export function Welcome() {
-  return <div className="musuan-welcome">
+  const [params] = useSearchParams();
+  const requested = params.get('form');
+  const mode = requested === 'login' || requested === 'register' ? requested : 'welcome';
+  const panel = React.useRef<HTMLDivElement>(null);
+  const previous = React.useRef(mode);
+  React.useEffect(() => {
+    if (previous.current !== mode) panel.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
+    previous.current = mode;
+  }, [mode]);
+  return <main className="musuan-welcome">
+    <div ref={panel} key={mode} className="musuan-welcome__content" data-panel={mode}>
+      {mode !== 'welcome' ? <Credentials signup={mode === 'register'} /> : <>
 
-    <div className="musuan-welcome__content">
-
-      <h1>Everything Musuan,<br />in one place.</h1>
+      <h1 tabIndex={-1}>Everything Musuan,<br />in one place.</h1>
       <p>Official announcements, the campus calendar and map, and a respectful space to talk things through.</p>
       <nav aria-label="Get started">
-        <Link to="/register" className="musuan-welcome__primary">Create account</Link>
+        <Link to="?form=register" className="musuan-welcome__primary">Create account</Link>
         {hostedDemo && <Link to="/announcements" className="musuan-welcome__guest">Browse without an account</Link>}
         <span className="musuan-welcome__divider" aria-hidden="true">or</span>
-        <Link to="/login" className="musuan-welcome__secondary">Sign in</Link>
+        <Link to="?form=login" className="musuan-welcome__secondary">Sign in</Link>
       </nav>
+      </>}
     </div>
-  </div>;
+  </main>;
 }
 
-export const Login = () => <Credentials signup={false} />;
-export const Register = () => <Credentials signup />;
+export const Login = () => <Navigate replace to="/welcome?form=login" />;
+export const Register = () => <Navigate replace to="/welcome?form=register" />;
 
 function Credentials({ signup }: { signup: boolean }) {
   const { login, register } = useAuth();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
   const [privacy, setPrivacy] = React.useState(false);
+  const [showRequirement, setShowRequirement] = React.useState(false);
+
   async function submit(e: React.FormEvent<HTMLFormElement>) {
     e.preventDefault();
     if (busy) return;
@@ -60,29 +72,36 @@ function Credentials({ signup }: { signup: boolean }) {
       // GuestOnly routes the established session to the role-specific landing page.
     } catch (err) { setError(errMsg(err)); } finally { setBusy(false); }
   }
-  return <main className="credentials-page">
-    <section className="credentials-frame" aria-labelledby="credentials-title">
+  return <section className="credentials-frame" aria-labelledby="credentials-title">
+    <Link className="welcome-back" to="/welcome" aria-label="Back to welcome">← Back</Link>
     <Link to="/welcome" className="mx-auto mb-5 flex w-fit flex-col items-center gap-2.5 font-bold" aria-label="Scholarity home">
       <span className="credentials-monogram" aria-hidden="true" />
       <span className="font-display text-[32px] font-extrabold tracking-[-0.025em]">Scholarity</span>
     </Link>
-    <h1 id="credentials-title" className="text-[28px] leading-tight font-extrabold tracking-[-0.025em]">{signup ? "Create an account" : "Welcome back"}</h1>
+    <h1 id="credentials-title" tabIndex={-1} className="text-[28px] leading-tight font-extrabold tracking-[-0.025em]">{signup ? "Create an account" : "Welcome back"}</h1>
     <p className="mt-1.5 mb-5 text-sm text-muted">{signup ? "Join Scholarity with your email and a password." : "Sign in with your email and password."}</p>
     <OfflineBar />
     <form onSubmit={submit} className="flex flex-col gap-4">
       {error && <Alert tone="danger">{error}</Alert>}
       {signup && <Field label="Name" htmlFor="name"><Input id="name" name="name" autoComplete="name" required minLength={2} maxLength={60} /></Field>}
       <Field label="Email" htmlFor="email"><Input id="email" name="email" type="email" autoComplete="email" inputMode="email" placeholder="juan.delacruz@example.com" required maxLength={254} /></Field>
-      <Field label="Password" htmlFor="password" hint={signup ? "At least 12 characters." : undefined}><PasswordInput id="password" name="password" autoComplete={signup ? "new-password" : "current-password"} placeholder={signup ? "Choose a password" : "Enter your password"} required minLength={signup ? 12 : undefined} maxLength={128} /></Field>
+      <Field label="Password" htmlFor="password">
+        <div className="password-entry">
+          <PasswordInput id="password" name="password" autoComplete={signup ? "new-password" : "current-password"} placeholder={signup ? "Choose a password" : "Enter your password"} required minLength={signup ? 12 : undefined} maxLength={128}
+            aria-describedby={signup ? 'password-requirement' : undefined}
+            onFocus={() => setShowRequirement(signup)} onClick={() => setShowRequirement(signup)} onBlur={() => setShowRequirement(false)}
+            onKeyDown={e => { if (e.key === 'Escape') setShowRequirement(false); }} />
+          {signup && <span id="password-requirement" role="tooltip" hidden={!showRequirement} className="password-requirement">At least 12 characters.</span>}
+        </div>
+      </Field>
       {signup && <Field label="Confirm password" htmlFor="confirmPassword"><PasswordInput id="confirmPassword" name="confirmPassword" autoComplete="new-password" placeholder="Repeat your password" required minLength={12} maxLength={128} /></Field>}
       {signup && <button className="self-start text-sm font-semibold text-brand underline" type="button" onClick={() => setPrivacy(true)}>Privacy Notice</button>}
       {!signup && !hostedDemo && <Link to="/forgot" className="self-end text-sm font-medium text-brand">Forgot password?</Link>}
       <Button type="submit" size="lg" loading={busy}>{signup ? "Create account" : "Sign in"}</Button>
     </form>
-    <Link className="pt-6 text-center text-sm font-semibold text-brand" to={signup ? "/login" : "/register"}>{signup ? "Already registered? Sign in" : "Create an account"}</Link>
+    <Link className="pt-6 text-center text-sm font-semibold text-brand" to={signup ? '?form=login' : '?form=register'}>{signup ? "Already registered? Sign in" : "Create an account"}</Link>
     {signup && <PrivacyNotice open={privacy} onClose={() => setPrivacy(false)} />}
-    </section>
-  </main>;
+  </section>;
 }
 
 export function PrivacyNotice({ open, onClose }: { open: boolean; onClose: () => void }) {

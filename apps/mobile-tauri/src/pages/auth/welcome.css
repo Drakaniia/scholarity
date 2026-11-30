@@ -1,5 +1,5 @@
 .musuan-welcome { min-height: 100svh; display: flex; flex-direction: column; color: #123e2c; background: #edf4de; color-scheme: light; }
-.musuan-welcome::before { content: ''; display: block; min-height: 13rem; flex: 1 0 clamp(13rem, 41svh, 29rem); background: url('/musuan-landscape-phone.webp') center 52% / cover no-repeat; }
+.musuan-welcome::before { content: ''; display: block; flex: 0 0 clamp(13rem, 41svh, 29rem); background: url('/musuan-landscape-phone.webp') center 52% / cover no-repeat; }
 .musuan-welcome__content { width: min(100%, 32rem); margin-inline: auto; padding: 1.8rem max(1.5rem,env(safe-area-inset-right)) max(2rem,env(safe-area-inset-bottom)) max(1.5rem,env(safe-area-inset-left)); }
 .musuan-welcome h1 { font-size: clamp(2rem, 3vw, 3rem); line-height: 1.06; letter-spacing: -.035em; font-weight: 800; }
 .musuan-welcome p { margin: 1rem 0 1.75rem; line-height: 1.5; font-size: clamp(.94rem,1.05vw,1.08rem); color: #345441; max-width: 40ch; }
@@ -15,6 +15,7 @@
 .musuan-welcome__divider::before, .musuan-welcome__divider::after { content: ''; flex: 1; height: 1px; background: #9cac91; }
 @media (min-width: 52rem) {
   .musuan-welcome { display: grid; grid-template-columns: 62fr 38fr; align-items: center; background: #e4efd6 url('/musuan-landscape-wide.webp') center / 100% 100% no-repeat; }
+  .musuan-welcome { background-attachment: fixed; }
   .musuan-welcome::before { display: none; }
   .musuan-welcome__content { grid-column: 2; width: min(82%,29rem); padding: 3rem 0; }
 }
