@@ -115,6 +115,9 @@ jobs:
             --skip-targets-install \
             --config "{\"version\":\"${APP_VERSION}\"}"
 
+      - name: Install Scholarity launcher icons into generated Android project
+        run: java -Djava.awt.headless=true android-launcher/LauncherIcons.java install
+
       - name: Integrate native APK updater into generated project
         run: |
           python3 -B android-updater/test_integration.py
