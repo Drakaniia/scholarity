@@ -1,6 +1,6 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
-import { Alert, Button, buttonVariants, Field, Input, PasswordInput, Sheet, useToast } from "@scholarity/ui";
+import { Alert, Button, Field, Input, PasswordInput, Sheet, useToast } from "@scholarity/ui";
 import type { MeDTO } from "@scholarity/shared";
 import { useAuth } from "../../lib/auth";
 import { api, errMsg } from "../../lib/api";
@@ -8,6 +8,7 @@ import { hostedDemo } from "../../lib/environment";
 import { LogoMark } from "../../components/Logo";
 import { OfflineBar } from "../../components/Shell";
 import "./credentials.css";
+import "./welcome.css";
 
 function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: string; children: React.ReactNode }) {
   return <div className="mx-auto flex min-h-full w-full max-w-md flex-col px-5" style={{ paddingTop: "calc(env(safe-area-inset-top, 0px) + 28px)", paddingBottom: "calc(env(safe-area-inset-bottom, 0px) + 24px)" }}>
@@ -19,17 +20,18 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: st
 }
 
 export function Welcome() {
-  return <div className="welcome-page relative isolate mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-hidden bg-[#013c24] text-white">
-    <img src="/musuan-welcome.svg" alt="" className="pointer-events-none w-full object-cover object-bottom" style={{ height: "clamp(258px, 55dvh, 540px)" }} />
-    <div className="relative mt-auto px-[clamp(20px,5vw,32px)] pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+34px)]">
-      <svg className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[76px] w-full" viewBox="0 0 444 76" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26c88-10 145 34 241 30C321 50 378 10 444 0v76H0Z" fill="#065031" /></svg>
-      <h1 className="text-[clamp(29px,7.4vw,40px)] font-extrabold leading-[1.06] tracking-[-0.025em] text-white">Everything Musuan,<br />in one place.</h1>
-      <p className="mt-3 max-w-[39ch] text-sm leading-relaxed text-[#cee4d5]">Official announcements, the campus calendar and map, and a respectful space to talk things through.</p>
-      <div className="mt-6 flex flex-col gap-1">
-        <Link to="/register" className={buttonVariants({ variant: "gold", size: "lg", className: "w-full bg-[#ffbd00]! text-[#172317]!" })}>Create account</Link>
-        {hostedDemo && <Link to="/announcements" className="py-2 text-center text-sm text-white">Browse without an account</Link>}
-        <Link to="/login" className={buttonVariants({ variant: "ghost", size: "lg", className: "w-full text-white hover:bg-white/10" })}>Sign in</Link>
-      </div>
+  return <div className="musuan-welcome">
+
+    <div className="musuan-welcome__content">
+
+      <h1>Everything Musuan,<br />in one place.</h1>
+      <p>Official announcements, the campus calendar and map, and a respectful space to talk things through.</p>
+      <nav aria-label="Get started">
+        <Link to="/register" className="musuan-welcome__primary">Create account</Link>
+        {hostedDemo && <Link to="/announcements" className="musuan-welcome__guest">Browse without an account</Link>}
+        <span className="musuan-welcome__divider" aria-hidden="true">or</span>
+        <Link to="/login" className="musuan-welcome__secondary">Sign in</Link>
+      </nav>
     </div>
   </div>;
 }
