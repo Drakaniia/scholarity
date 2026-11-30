@@ -4,7 +4,7 @@ import { Spinner, useTheme } from "@scholarity/ui";
 import { useAuth } from "./lib/auth";
 import { hostedDemo, themeKey } from "./lib/environment";
 import { LogoMark } from "./components/Logo";
-import { BottomNav } from "./components/Shell";
+import { BottomNav, WorkspaceNav } from "./components/Shell";
 import { Welcome, Login, Register, VerifyEmail, ForgotPassword, ResetPassword, Suspended } from "./pages/auth/AuthPages";
 import { Home, Announcements, AnnouncementDetail, Calendar, EventDetail, Organizations, OrganizationDetail } from "./pages/Info";
 import { Campus, LocationDetail, InfoDetail } from "./pages/Campus";
@@ -37,10 +37,11 @@ function RequireAuth() {
   if (user?.accountStatus === "suspended") return <Suspended />;
   if (user?.role === "admin" && loc.pathname === "/") return <Navigate to="/admin" replace />;
   return (
-    <>
+    <div className="workspace min-h-dvh lg:pl-[var(--rail-width)]">
+      <WorkspaceNav />
       <Outlet />
-      {TAB_ROUTES.has(loc.pathname) && <BottomNav />}
-    </>
+      {TAB_ROUTES.has(loc.pathname) && <div className="lg:hidden"><BottomNav /></div>}
+    </div>
   );
 }
 

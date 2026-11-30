@@ -16,6 +16,33 @@ const tabs = [
   { to: "/campus", label: "Campus", icon: Map },
 ];
 
+export function WorkspaceNav() {
+  const { user } = useAuth();
+  const sections = [
+    { label: "Workspace", links: tabs },
+    { label: "Campus resources", links: [
+      { to: "/announcements", label: "Announcements", icon: Megaphone },
+      { to: "/calendar", label: "Calendar & Events", icon: CalendarDays },
+      { to: "/organizations", label: "Organizations", icon: Building2 },
+      ...(user?.role === "org_rep" ? [{ to: "/org", label: "Org Submissions", icon: Megaphone }] : []),
+    ] },
+    { label: "Account", links: [
+      { to: "/profile", label: "Profile", icon: UserRound },
+      { to: "/profile/verification", label: "Verification", icon: BadgeCheck },
+      { to: "/profile/settings", label: "Settings", icon: Settings },
+    ] },
+  ];
+  return <nav aria-label="Workspace navigation" className="fixed inset-y-0 left-0 hidden w-[var(--rail-width)] overflow-y-auto border-r border-border bg-surface px-4 py-6 lg:block">
+    <Link to="/" className="mb-8 block px-2"><Logo /></Link>
+    {sections.map(({ label, links }) => <div key={label} className="mb-5">
+      <p className="mb-1 px-3 text-xs font-semibold text-muted">{label}</p>
+      {links.map(({ to, label: name, icon: Icon }) => <NavLink key={to} to={to} end={to === "/" || to === "/profile"} className={({ isActive }) => cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", isActive ? "bg-brand-soft text-brand" : "hover:bg-surface-2")}>
+        <Icon size={18} />{name}
+      </NavLink>)}
+    </div>)}
+  </nav>;
+}
+
 export function useOnline() {
   const [on, setOn] = React.useState(navigator.onLine);
   React.useEffect(() => {
@@ -58,8 +85,8 @@ export function TabScreen({ title, children, action }: { title?: string; childre
   return (
     <div className="flex min-h-full flex-col">
       <header className="sticky top-0 z-30 border-b border-border/70 bg-bg/90 backdrop-blur-md" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
-        <div className="mx-auto flex h-14 w-full max-w-2xl items-center gap-1 px-4">
-          <button type="button" onClick={() => setDrawer(true)} aria-label="Open quick menu" className="-ml-2 flex h-11 w-11 items-center justify-center rounded-full text-fg hover:bg-surface-2"><Menu size={22} /></button>
+        <div className="workspace-header mx-auto flex h-14 w-full max-w-2xl items-center gap-1 px-4">
+          <button type="button" onClick={() => setDrawer(true)} aria-label="Open quick menu" className="workspace-menu -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-fg hover:bg-surface-2"><Menu size={22} /></button>
           {title ? <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1> : <div className="flex-1"><Logo /></div>}
           {action}
           <Link to="/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={cn("relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2", !showHeaderProfile && "-mr-2")}>
@@ -78,7 +105,7 @@ export function TabScreen({ title, children, action }: { title?: string; childre
         </div>
         <OfflineBar />
       </header>
-      <main className="mx-auto w-full max-w-2xl flex-1 pb-28">{children}</main>
+      <main className={cn("workspace-tab mx-auto w-full max-w-2xl flex-1 pb-28", pathname === "/" && "workspace-dashboard")}>{children}</main>
       <QuickDrawer open={drawer} onClose={() => setDrawer(false)} />
     </div>
   );
@@ -215,7 +242,7 @@ export function DetailScreen({ title, children, action, footer }: { title: strin
       </header>
       <main className={cn("mx-auto w-full max-w-2xl flex-1", footer ? "pb-24" : "pb-10")}>{children}</main>
       {footer && (
-        <div className="fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
+        <div className="workspace-footer fixed inset-x-0 bottom-0 z-30 border-t border-border bg-surface" style={{ paddingBottom: "env(safe-area-inset-bottom, 0px)" }}>
           <div className="mx-auto max-w-2xl px-4 py-3">{footer}</div>
         </div>
       )}

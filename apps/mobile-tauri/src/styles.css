@@ -11,6 +11,15 @@ body { overscroll-behavior-y: none; }
 .select-text-content { user-select: text; }
 .maplibregl-ctrl-attrib { font-size: 10px; }
 
+@media (min-width: 64rem) {
+  .workspace { --rail-width: 14rem; }
+  .workspace .workspace-menu { display: none; }
+  .workspace .workspace-footer { left: var(--rail-width); }
+  .workspace .workspace-header, .workspace .workspace-dashboard { max-width: 76rem; }
+  .workspace .workspace-tab { padding: 0 1rem 3rem; }
+  .workspace .workspace-header { padding-inline: 2rem; }
+}
+
 /* Directional slide view transitions for tab & detail navigation */
 @keyframes vt-slide-to-left { to { transform: translateX(-28%); opacity: 0.6; } }
 @keyframes vt-slide-from-right { from { transform: translateX(100%); } }

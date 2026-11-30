@@ -30,27 +30,35 @@ export function Home() {
         </div>
       </section>
       {q.isLoading && !d ? <ListSkeleton n={4} /> : q.error && !d ? <ErrorState error={q.error} retry={q.refetch} /> : d && (
-        <>
+        <div className="lg:grid lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)] lg:gap-x-3">
+          <section className="min-w-0">
           <SectionTitle to="/announcements">Announcements</SectionTitle>
           <div className="flex flex-col gap-3 px-4">
             {d.announcements.length ? d.announcements.slice(0, 3).map((a) => <AnnouncementCard key={a.id} a={a} />) : <p className="text-sm text-muted">No announcements yet.</p>}
           </div>
 
+          </section>
+          <section className="min-w-0">
           <SectionTitle to="/calendar" linkLabel="Calendar">This week</SectionTitle>
           {d.events.length ? (
             <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-1">{d.events.map((e) => <div key={e.id} className="snap-start"><EventCard e={e} /></div>)}</div>
           ) : <p className="px-4 text-sm text-muted">Nothing scheduled in the next 7 days.</p>}
 
+          </section>
+          <section className="min-w-0 lg:col-start-2 lg:row-start-2">
           <SectionTitle to="/studebate">Featured Studebates</SectionTitle>
           {d.debates.length ? (
             <div className="no-scrollbar flex snap-x gap-3 overflow-x-auto px-4 pb-1">{d.debates.map((x) => <div key={x.id} className="snap-start"><DebateCard d={x} /></div>)}</div>
           ) : <p className="px-4 text-sm text-muted">No open debates.</p>}
 
+          </section>
+          <section className="min-w-0 lg:col-start-1 lg:row-start-2">
           <SectionTitle to="/community">From the community</SectionTitle>
           <div className="flex flex-col gap-3 px-4">
             {d.posts.length ? d.posts.map((p) => <PostCard key={p.id} p={p} />) : <p className="text-sm text-muted">Be the first to post.</p>}
           </div>
-        </>
+          </section>
+        </div>
       )}
     </TabScreen>
   );

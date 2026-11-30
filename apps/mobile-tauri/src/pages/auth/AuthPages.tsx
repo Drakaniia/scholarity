@@ -19,7 +19,7 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: st
 }
 
 export function Welcome() {
-  return <div className="relative isolate mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-hidden bg-[#013c24] text-white">
+  return <div className="welcome-page relative isolate mx-auto flex min-h-dvh w-full max-w-lg flex-col overflow-hidden bg-[#013c24] text-white">
     <img src="/musuan-welcome.svg" alt="" className="pointer-events-none w-full object-cover object-bottom" style={{ height: "clamp(258px, 55dvh, 540px)" }} />
     <div className="relative mt-auto px-[clamp(20px,5vw,32px)] pt-3 pb-[calc(env(safe-area-inset-bottom,0px)+34px)]">
       <svg className="pointer-events-none absolute inset-x-0 bottom-0 -z-10 h-[76px] w-full" viewBox="0 0 444 76" preserveAspectRatio="none" aria-hidden="true"><path d="M0 26c88-10 145 34 241 30C321 50 378 10 444 0v76H0Z" fill="#065031" /></svg>
