@@ -6,6 +6,7 @@ import { Home, MessagesSquare, Scale, Map, UserRound, Bell, ArrowLeft, CalendarD
 import { Avatar, cn } from "@scholarity/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { mediaSrc } from "../lib/environment";
 import { Logo } from "./Logo";
 
 const tabs = [
@@ -71,7 +72,7 @@ export function TabScreen({ title, children, action }: { title?: string; childre
           </Link>
           {showHeaderProfile && (
             <Link to="/profile" aria-label="View profile" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2">
-              <Avatar name={user?.displayName ?? "CMUan"} src={user?.avatarUrl} size={30} className="ring-1 ring-border" />
+              <Avatar name={user?.displayName ?? "CMUan"} src={mediaSrc(user?.avatarUrl)} size={30} className="ring-1 ring-border" />
             </Link>
           )}
         </div>

@@ -6,7 +6,7 @@ import { Avatar, Badge, Button, buttonVariants, Card, EmptyState, Field, Input, 
 import { COLLEGES, ANNOUNCEMENT_CATEGORIES, EVENT_CATEGORIES, label, notificationHref, type MeDTO, type NotificationDTO, type OrganizationDTO, type Paged, type PostDTO, type AnnouncementDTO, type EventDTO, type CampusLocationDTO } from "@scholarity/shared";
 import { api, errMsg, publicApi, uploadImage, ApiError } from "../lib/api";
 import { compressImage, guardVerificationPdf } from "@scholarity/shared";
-import { hostedDemo, themeKey } from "../lib/environment";
+import { hostedDemo, mediaSrc, themeKey } from "../lib/environment";
 import { useAuth } from "../lib/auth";
 import { TabScreen, DetailScreen, SectionTitle } from "../components/Shell";
 import { PostCard, ErrorState, ListSkeleton, ImagePicker } from "../components/cards";
@@ -33,7 +33,7 @@ export function Profile() {
   return (
     <TabScreen title="Profile" action={<Link to="/profile/settings" aria-label="Settings" className="-mr-2 flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2"><Settings size={21} /></Link>}>
       <section className="flex flex-col items-center px-4 pt-6 text-center">
-        <Avatar name={user.displayName} src={user.avatarUrl} size={88} />
+        <Avatar name={user.displayName} src={mediaSrc(user.avatarUrl)} size={88} />
         <h1 className="mt-3 text-2xl font-extrabold">{user.displayName}</h1>
         <p className="text-sm text-muted">{roleLabel[user.role]}{user.college ? ` · ${user.college}` : ""}{user.graduationYear ? ` · Class of ${user.graduationYear}` : ""}</p>
         <div className="mt-2"><VerificationPill me={user} /></div>
@@ -95,7 +95,7 @@ export function EditProfile() {
       <div className="flex flex-col gap-4 px-4 pt-5">
         <div className="flex flex-col items-center gap-2">
           <label htmlFor="avatar-file" className="relative cursor-pointer">
-            <Avatar name={f.displayName || "?"} src={avatar.url} size={96} />
+            <Avatar name={f.displayName || "?"} src={mediaSrc(avatar.url)} size={96} />
             <span className="absolute bottom-0 right-0 rounded-full bg-brand p-2 text-brand-fg shadow-card">{uploading ? "…" : <Camera size={16} />}</span>
             <input id="avatar-file" type="file" accept="image/jpeg,image/png,image/webp" className="sr-only" onChange={(e) => onAvatar(e.target.files?.[0])} />
           </label>

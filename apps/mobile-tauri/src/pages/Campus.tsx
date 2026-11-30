@@ -5,6 +5,7 @@ import { Search, Clock, MapPin, Layers, Satellite, BookOpen, ChevronRight, Navig
 import { Badge, Button, buttonVariants, Card, Chip, EmptyState, Input, Markdown, Segmented, Sheet, cn } from "@scholarity/ui";
 import { CAMPUS_CATEGORIES, INFO_SECTIONS, label, type CampusLocationDTO, type EventDTO, type UniversityInfoDTO } from "@scholarity/shared";
 import { publicApi } from "../lib/api";
+import { mediaSrc } from "../lib/environment";
 import { TabScreen, DetailScreen, SectionTitle, useOnline } from "../components/Shell";
 import { LiveMap, SchematicMap, Legend, CATEGORY_COLOR } from "../components/CampusMap";
 import { ErrorState, ListSkeleton, EventCard } from "../components/cards";
@@ -156,7 +157,7 @@ export function LocationDetail() {
     <DetailScreen title={l?.code ?? "Location"}>
       {!l ? (q.isLoading ? <ListSkeleton n={1} h="h-64" /> : <ErrorState error={q.error} retry={q.refetch} />) : (
         <>
-          {l.photoUrl ? <img src={l.photoUrl} alt="" className="aspect-[16/9] w-full max-w-full object-cover" /> : (
+          {l.photoUrl ? <img src={mediaSrc(l.photoUrl)} alt="" className="aspect-[16/9] w-full max-w-full object-cover" /> : (
             <div className="h-48 overflow-hidden border-b border-border"><SchematicMap locations={[l]} selectedId={l.id} onSelect={() => {}} /></div>
           )}
           <div className="px-4 pt-5">

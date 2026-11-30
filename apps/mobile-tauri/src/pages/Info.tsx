@@ -6,6 +6,7 @@ import { Avatar, Badge, Button, Card, Chip, EmptyState, Input, Markdown, Segment
 import { ANNOUNCEMENT_CATEGORIES, EVENT_CATEGORIES, label, type AnnouncementDTO, type DashboardDTO, type EventDTO, type OrganizationDTO, type Paged } from "@scholarity/shared";
 import { api, publicApi } from "../lib/api";
 import { useAuth } from "../lib/auth";
+import { mediaSrc } from "../lib/environment";
 import { TabScreen, DetailScreen, SectionTitle } from "../components/Shell";
 import { AnnouncementCard, EventCard, DebateCard, PostCard, ErrorState, ListSkeleton, OfficialBadge, DateBlock } from "../components/cards";
 
@@ -21,7 +22,7 @@ export function Home() {
 
       <section className="flex items-center gap-3.5 px-4 pt-5">
         <Link to="/profile" aria-label="View profile" className="shrink-0 rounded-full ring-2 ring-border transition hover:ring-brand">
-          <Avatar name={user?.displayName ?? "CMUan"} src={user?.avatarUrl} size={48} />
+          <Avatar name={user?.displayName ?? "CMUan"} src={mediaSrc(user?.avatarUrl)} size={48} />
         </Link>
         <div className="min-w-0">
           <p className="text-sm font-medium text-muted">{greet},</p>
@@ -100,7 +101,7 @@ export function AnnouncementDetail() {
     <DetailScreen title="Announcement">
       {q.isLoading ? <ListSkeleton n={1} h="h-64" /> : !a ? <ErrorState error={q.error} retry={q.refetch} /> : (
         <article className="px-4 pt-4">
-          {a.bannerUrl && <img src={a.bannerUrl} alt="" className="mb-4 aspect-[2/1] w-full max-w-full rounded-2xl object-cover" />}
+          {a.bannerUrl && <img src={mediaSrc(a.bannerUrl)} alt="" className="mb-4 aspect-[2/1] w-full max-w-full rounded-2xl object-cover" />}
           <div className="flex flex-wrap gap-1.5"><OfficialBadge official={a.isOfficial} /><Badge tone={a.category === "emergency" ? "danger" : "brand"}>{label(a.category)}</Badge></div>
           <h1 className="mt-3 text-[26px] font-extrabold leading-tight">{a.title}</h1>
           <div className="mt-3 flex items-center gap-2 border-b border-border pb-4 text-sm text-muted">
@@ -210,7 +211,7 @@ export function EventDetail() {
     <DetailScreen title="Event">
       {q.isLoading ? <ListSkeleton n={1} h="h-64" /> : !e ? <ErrorState error={q.error} retry={q.refetch} /> : (
         <article className="px-4 pt-4">
-          {e.coverUrl && <img src={e.coverUrl} alt="" className="mb-4 aspect-[2/1] w-full max-w-full rounded-2xl object-cover" />}
+          {e.coverUrl && <img src={mediaSrc(e.coverUrl)} alt="" className="mb-4 aspect-[2/1] w-full max-w-full rounded-2xl object-cover" />}
           <div className="flex gap-4">
             <DateBlock iso={e.startsAt} className="h-16 w-16" />
             <div className="min-w-0">
@@ -253,7 +254,7 @@ export function Organizations() {
           {q.data!.map((o) => (
             <Link key={o.id} to={`/organizations/${o.id}`}>
               <Card className="flex items-center gap-3 p-4 active:bg-surface-2">
-                {o.logoUrl ? <img src={o.logoUrl} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-soft font-display text-sm font-extrabold text-brand">{o.acronym?.slice(0, 4) ?? o.name[0]}</span>}
+                {o.logoUrl ? <img src={mediaSrc(o.logoUrl)} alt="" className="h-12 w-12 rounded-xl object-cover" /> : <span className="flex h-12 w-12 items-center justify-center rounded-xl bg-brand-soft font-display text-sm font-extrabold text-brand">{o.acronym?.slice(0, 4) ?? o.name[0]}</span>}
                 <div className="min-w-0"><p className="font-semibold">{o.name}</p><p className="line-clamp-1 text-sm text-muted">{o.description}</p></div>
               </Card>
             </Link>

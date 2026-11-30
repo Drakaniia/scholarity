@@ -5,7 +5,7 @@ import { Heart, MessageCircle, MoreHorizontal, ShieldCheck, Flag, Pencil, Trash2
 import { Avatar, Badge, Button, Card, Sheet, Textarea, Field, cn, timeAgo, fmtDate, fmtTime, useToast, Alert } from "@scholarity/ui";
 import { label, REPORT_REASONS, type AnnouncementDTO, type EventDTO, type PostDTO, type DebateDTO, type AuthorDTO, type ReportTarget, type Stance } from "@scholarity/shared";
 import { api, errMsg, uploadImage, ApiError } from "../lib/api";
-import { hostedDemo } from "../lib/environment";
+import { hostedDemo, mediaSrc } from "../lib/environment";
 import { useAuth } from "../lib/auth";
 
 // ---------- Announcement ----------
@@ -74,7 +74,7 @@ export function AuthorLine({ author, at, extra }: { author: AuthorDTO; at: strin
       {anon ? (
         <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-neutral-soft text-neutral"><EyeOff size={17} /></span>
       ) : (
-        <Avatar name={author.displayName} src={author.avatarUrl} size={36} />
+        <Avatar name={author.displayName} src={mediaSrc(author.avatarUrl)} size={36} />
       )}
       <div className="min-w-0">
         <p className="flex items-center gap-1 truncate text-sm font-semibold">
@@ -99,7 +99,7 @@ export function PostCard({ p, linked = true }: { p: PostDTO; linked?: boolean })
       </div>
       {p.title && <h3 className="mt-3 text-[16px] font-bold leading-snug">{p.title}</h3>}
       <p className={cn("mt-1.5 whitespace-pre-wrap break-words text-[15px] leading-relaxed", linked && "line-clamp-5")}>{p.body}</p>
-      {p.imageUrl && <img src={p.imageUrl} alt="" loading="lazy" className="mt-3 max-h-80 w-full rounded-xl border border-border object-cover" />}
+      {p.imageUrl && <img src={mediaSrc(p.imageUrl)} alt="" loading="lazy" className="mt-3 max-h-80 w-full rounded-xl border border-border object-cover" />}
     </>
   );
   return (
@@ -271,7 +271,7 @@ export function ImagePicker({ value, onChange, id = "image" }: { value: { id: st
   if (value) {
     return (
       <div className="relative">
-        <img src={value.url} alt="Attached" className="max-h-60 w-full rounded-xl border border-border object-cover" />
+        <img src={mediaSrc(value.url)} alt="Attached" className="max-h-60 w-full rounded-xl border border-border object-cover" />
         <button type="button" onClick={() => onChange(null)} aria-label="Remove image" className="absolute right-2 top-2 rounded-full bg-black/60 p-1.5 text-white"><X size={16} /></button>
       </div>
     );
