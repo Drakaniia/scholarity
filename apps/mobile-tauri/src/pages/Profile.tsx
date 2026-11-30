@@ -1,7 +1,7 @@
 import * as React from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { useInfiniteQuery, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
-import { BadgeCheck, Clock, ShieldAlert, ChevronRight, Settings, Pencil, FileUp, LogOut, Moon, Sun, Monitor, Lock, Bell, CheckCheck, Building2, Megaphone, CalendarDays, Camera, FileText } from "lucide-react";
+import { BadgeCheck, Clock, ShieldAlert, ChevronRight, Settings, Pencil, FileUp, Moon, Sun, Monitor, Lock, Bell, CheckCheck, Building2, Megaphone, CalendarDays, Camera, FileText } from "lucide-react";
 import { Avatar, Badge, Button, buttonVariants, Card, EmptyState, Field, Input, PasswordInput, Select, Segmented, Textarea, Alert, cn, timeAgo, useTheme, useToast, fmtDate } from "@scholarity/ui";
 import { COLLEGES, ANNOUNCEMENT_CATEGORIES, EVENT_CATEGORIES, label, notificationHref, type MeDTO, type NotificationDTO, type OrganizationDTO, type Paged, type PostDTO, type AnnouncementDTO, type EventDTO, type CampusLocationDTO } from "@scholarity/shared";
 import { api, errMsg, publicApi, uploadImage, ApiError } from "../lib/api";
@@ -229,10 +229,9 @@ export function Verification() {
 }
 
 export function SettingsPage() {
-  const { logout } = useAuth();
+
   const [theme, setTheme] = useTheme(themeKey);
   const toast = useToast();
-  const nav = useNavigate();
   const [pw, setPw] = React.useState({ currentPassword: "", newPassword: "" });
   const [privacy, setPrivacy] = React.useState(false);
   const change = useMutation({
@@ -259,7 +258,7 @@ export function SettingsPage() {
         </Card>
         <Card className="divide-y divide-border">
           <button onClick={() => setPrivacy(true)} className="flex w-full items-center justify-between px-4 py-3.5 text-left font-semibold">Privacy Notice (RA 10173) <ChevronRight size={18} className="text-muted" /></button>
-          <button onClick={async () => { await logout(); nav("/welcome", { replace: true }); }} className="flex w-full items-center gap-2 px-4 py-3.5 text-left font-semibold text-danger"><LogOut size={18} /> Sign out</button>
+
         </Card>
         <p className="text-center text-xs text-muted">Scholarity v0.1 · Central Mindanao University</p>
       </div>

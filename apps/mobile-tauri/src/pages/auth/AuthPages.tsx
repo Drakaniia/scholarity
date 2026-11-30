@@ -19,7 +19,17 @@ function AuthFrame({ title, subtitle, children }: { title: string; subtitle?: st
   </div>;
 }
 
+const desktopAuth = window.matchMedia('(min-width: 52rem)');
+function subscribeAuthWidth(notify: () => void) {
+  desktopAuth.addEventListener('change', notify);
+  return () => desktopAuth.removeEventListener('change', notify);
+}
+function useDesktopAuth() {
+  return React.useSyncExternalStore(subscribeAuthWidth, () => desktopAuth.matches);
+}
+
 export function Welcome() {
+  const desktop = useDesktopAuth();
   const [params] = useSearchParams();
   const requested = params.get('form');
   const mode = requested === 'login' || requested === 'register' ? requested : 'welcome';
@@ -29,6 +39,7 @@ export function Welcome() {
     if (previous.current !== mode) panel.current?.querySelector<HTMLElement>('h1')?.focus({ preventScroll: true });
     previous.current = mode;
   }, [mode]);
+  if (!desktop && mode !== 'welcome') return <Navigate replace to={'/' + mode} />;
   return <main className="musuan-welcome">
     <div ref={panel} key={mode} className="musuan-welcome__content" data-panel={mode}>
       {mode !== 'welcome' ? <Credentials signup={mode === 'register'} /> : <>
@@ -36,20 +47,25 @@ export function Welcome() {
       <h1 tabIndex={-1}>Everything Musuan,<br />in one place.</h1>
       <p>Official announcements, the campus calendar and map, and a respectful space to talk things through.</p>
       <nav aria-label="Get started">
-        <Link to="?form=register" className="musuan-welcome__primary">Create account</Link>
+        <Link to={desktop ? '?form=register' : '/register'} className="musuan-welcome__primary">Create account</Link>
         {hostedDemo && <Link to="/announcements" className="musuan-welcome__guest">Browse without an account</Link>}
         <span className="musuan-welcome__divider" aria-hidden="true">or</span>
-        <Link to="?form=login" className="musuan-welcome__secondary">Sign in</Link>
+        <Link to={desktop ? '?form=login' : '/login'} className="musuan-welcome__secondary">Sign in</Link>
       </nav>
       </>}
     </div>
   </main>;
 }
 
-export const Login = () => <Navigate replace to="/welcome?form=login" />;
-export const Register = () => <Navigate replace to="/welcome?form=register" />;
+function AuthScreen({ signup }: { signup: boolean }) {
+  const desktop = useDesktopAuth();
+  if (desktop) return <Navigate replace to={'/welcome?form=' + (signup ? 'register' : 'login')} />;
+  return <main className="mobile-auth-screen"><Credentials signup={signup} standalone /></main>;
+}
+export const Login = () => <AuthScreen signup={false} />;
+export const Register = () => <AuthScreen signup />;
 
-function Credentials({ signup }: { signup: boolean }) {
+function Credentials({ signup, standalone = false }: { signup: boolean; standalone?: boolean }) {
   const { login, register } = useAuth();
   const [busy, setBusy] = React.useState(false);
   const [error, setError] = React.useState("");
@@ -99,7 +115,7 @@ function Credentials({ signup }: { signup: boolean }) {
       {!signup && !hostedDemo && <Link to="/forgot" className="self-end text-sm font-medium text-brand">Forgot password?</Link>}
       <Button type="submit" size="lg" loading={busy}>{signup ? "Create account" : "Sign in"}</Button>
     </form>
-    <Link className="pt-6 text-center text-sm font-semibold text-brand" to={signup ? '?form=login' : '?form=register'}>{signup ? "Already registered? Sign in" : "Create an account"}</Link>
+    <Link className="pt-6 text-center text-sm font-semibold text-brand" to={standalone ? (signup ? '/login' : '/register') : (signup ? '?form=login' : '?form=register')}>{signup ? "Already registered? Sign in" : "Create an account"}</Link>
     {signup && <PrivacyNotice open={privacy} onClose={() => setPrivacy(false)} />}
   </section>;
 }

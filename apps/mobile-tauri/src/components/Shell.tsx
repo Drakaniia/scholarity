@@ -2,7 +2,7 @@ import * as React from "react";
 import { flushSync } from "react-dom";
 import { NavLink, useLocation, useNavigate, Link } from "react-router-dom";
 import { useQuery } from "@tanstack/react-query";
-import { Home, MessagesSquare, Scale, Map, UserRound, Bell, ArrowLeft, CalendarDays, Megaphone, WifiOff, Menu, Building2, X, Plus, Settings, BadgeCheck } from "lucide-react";
+import { Home, MessagesSquare, Scale, Map, UserRound, Bell, ArrowLeft, CalendarDays, Megaphone, WifiOff, Menu, Building2, X, Plus, Settings, BadgeCheck, LogOut } from "lucide-react";
 import { Avatar, cn } from "@scholarity/ui";
 import { api } from "../lib/api";
 import { useAuth } from "../lib/auth";
@@ -15,6 +15,15 @@ const tabs = [
   { to: "/studebate", label: "Studebate", icon: Scale },
   { to: "/campus", label: "Campus", icon: Map },
 ];
+
+function SignOutAction() {
+  const { user, logout } = useAuth();
+  const navigate = useNavigate();
+  if (!user) return null;
+  return <button type="button" onClick={async () => { await logout(); navigate("/welcome", { replace: true }); }} className="flex w-full items-center gap-3 rounded-xl px-3 py-2.5 text-left text-sm font-medium text-danger hover:bg-surface-2">
+    <LogOut size={18} aria-hidden="true" />Sign out
+  </button>;
+}
 
 export function WorkspaceNav() {
   const { user } = useAuth();
@@ -39,6 +48,7 @@ export function WorkspaceNav() {
       {links.map(({ to, label: name, icon: Icon }) => <NavLink key={to} to={to} end={to === "/" || to === "/profile"} className={({ isActive }) => cn("flex items-center gap-3 rounded-xl px-3 py-2.5 text-sm font-medium", isActive ? "bg-brand-soft text-brand" : "hover:bg-surface-2")}>
         <Icon size={18} />{name}
       </NavLink>)}
+      {label === "Account" && <SignOutAction />}
     </div>)}
   </nav>;
 }
@@ -87,7 +97,7 @@ export function TabScreen({ title, children, action }: { title?: string; childre
       <header className="sticky top-0 z-30 border-b border-border/70 bg-bg/90 backdrop-blur-md" style={{ paddingTop: "env(safe-area-inset-top, 0px)" }}>
         <div className="workspace-header mx-auto flex h-14 w-full max-w-2xl items-center gap-1 px-4">
           <button type="button" onClick={() => setDrawer(true)} aria-label="Open quick menu" className="workspace-menu -ml-2 flex h-11 w-11 items-center justify-center rounded-full text-fg hover:bg-surface-2"><Menu size={22} /></button>
-          {title ? <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1> : <div className="flex-1"><Logo /></div>}
+          {title ? <h1 className="min-w-0 flex-1 truncate text-xl font-bold">{title}</h1> : <div className="flex-1">{pathname !== "/" && <Logo />}</div>}
           {action}
           <Link to="/notifications" aria-label={`Notifications${unread ? `, ${unread} unread` : ""}`} className={cn("relative flex h-11 w-11 items-center justify-center rounded-full hover:bg-surface-2", !showHeaderProfile && "-mr-2")}>
             <Bell size={22} />
@@ -220,6 +230,7 @@ function QuickDrawer({ open, onClose }: { open: boolean; onClose: () => void }) 
               <i.icon size={20} className="text-brand" /> {i.label}
             </Link>
           ))}
+          <SignOutAction />
         </nav>
         <p className="mt-auto text-xs text-muted">Central Mindanao University · Musuan, Bukidnon</p>
       </aside>
