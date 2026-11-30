@@ -60,7 +60,10 @@ function Credentials({ signup }: { signup: boolean }) {
   }
   return <main className="credentials-page">
     <section className="credentials-frame" aria-labelledby="credentials-title">
-    <Link to="/welcome" className="mb-5 inline-flex w-fit items-center gap-2.5 font-bold" aria-label="Scholarity home"><LogoMark size={30} /><span className="border-l border-[#819782] pl-2.5">Scholarity</span></Link>
+    <Link to="/welcome" className="mx-auto mb-5 flex w-fit flex-col items-center gap-2.5 font-bold" aria-label="Scholarity home">
+      <span className="credentials-monogram" aria-hidden="true" />
+      <span className="font-display text-[32px] font-extrabold tracking-[-0.025em]">Scholarity</span>
+    </Link>
     <h1 id="credentials-title" className="text-[28px] leading-tight font-extrabold tracking-[-0.025em]">{signup ? "Create an account" : "Welcome back"}</h1>
     <p className="mt-1.5 mb-5 text-sm text-muted">{signup ? "Join Scholarity with your email and a password." : "Sign in with your email and password."}</p>
     <OfflineBar />
